@@ -3,6 +3,7 @@
 namespace Modules\SmsManager\Providers;
 
 use App\Domains\Sales\Events\InvoiceIssued;
+use App\Platform\Modules\Contracts\InvoiceReminderReader;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use InvoiceShelf\Modules\Registry;
@@ -12,6 +13,7 @@ use Modules\SmsManager\Dispatch;
 use Modules\SmsManager\Gateway;
 use Modules\SmsManager\Host;
 use Modules\SmsManager\Queue;
+use Modules\SmsManager\SaldarHost;
 use Modules\SmsManager\SmsGate;
 use Modules\SmsManager\UnavailableHost;
 
@@ -26,7 +28,10 @@ final class SmsManagerServiceProvider extends ModuleServiceProvider
     public function register(): void
     {
         parent::register();
-        $this->app->bindIf(Host::class, UnavailableHost::class);
+        $this->app->bindIf(Host::class, static fn ($app) => $app->bound(InvoiceReminderReader::class)
+                ? $app->make(SaldarHost::class)
+                : new UnavailableHost
+        );
         $this->app->bindIf(Gateway::class, SmsGate::class);
     }
 

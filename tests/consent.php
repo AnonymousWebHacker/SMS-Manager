@@ -25,4 +25,4 @@ config(['smsmanager.test_numbers' => [$number]]);
 $c->revoke(7, 1);
 check($c->active(7, 1) === null, 'revoked consent');
 $c->grant(7, 1, $number);
-check($c->active(7,1) === $number,'explicit regrant');
+check($c->active(7, 1) === $number, 'explicit regrant');

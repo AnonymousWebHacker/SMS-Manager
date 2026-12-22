@@ -36,7 +36,24 @@ final class Consents
 
     public function active(int $company, int $customer): ?string
     {
-        $value = DB::table(self::TABLE)->where('company_id', $company)->where('customer_id', $customer)->whereNull('revoked_at')->value('encrypted_phone');
+        return $this->activeFor($company, [$customer])[$customer] ?? null;
+    }
+
+    /** @return array<int,string> keyed by customer ID for one bounded page */
+    public function activeFor(int $company, array $customers): array
+    {
+        if (! config('smsmanager.test_numbers', [])) {
+            return [];
+        }
+        $records = DB::table(self::TABLE)->where('company_id', $company)
+            ->whereIn('customer_id', array_unique($customers))->whereNull('revoked_at')
+            ->pluck('encrypted_phone', 'customer_id');
+
+        return $records->map(fn ($value) => $this->decode($value))->filter()->all();
+    }
+
+    private function decode(?string $value): ?string
+    {
         if (! $value) {
             return null;
         }
