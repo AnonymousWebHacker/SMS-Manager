@@ -160,6 +160,25 @@ $q->issued(7, 6);
 $clock('10:00');
 $q->tick();
 check(count($fake->sent) === 8, 'automatic invoice sends remain blocked without pilot list');
+foreach (array_keys(Invoice::templates()) as $template) {
+    $q->test('+12025550124', 'template-'.$template, $template);
+    check(str_starts_with(end($fake->sent), 'PRUEBA |') && str_contains(end($fake->sent), 'https://example.test/f/ejemplo') && !str_contains(end($fake->sent), '{cliente}'), 'safe example '.$template);
+}
+check(count(array_unique(array_slice($fake->sent, -4))) === 4, 'four distinct template texts');
+check(str_contains($host->rows[6]->text(true, 1), 'vencida') && str_contains($host->rows[6]->text(true, 0), 'vence hoy'), 'scheduled templates match reminder offset');
+for ($i = 0; $i < 110; $i++) {
+    DB::table('sms_manager_messages')->insert(['kind' => 'test', 'dedup' => 'fixture-'.$i, 'local_day' => '2026-12-22', 'scheduled_at' => 1]);
+}
+foreach ([25, 50, 100] as $size) {
+    $first = $q->historyPage(1, $size);
+    $second = $q->historyPage(2, $size);
+    check(count($first['data']) === $size && $first['has_more'] && $first['data'][$size - 1]->id > $second['data'][0]->id, 'history page size and ordering '.$size);
+}
+$request->setRouteResolver(fn () => $routes->getByName('sms-manager.history'));
+check($validator->make(['page' => 1, 'per_page' => 100], $request->rules())->passes() && $validator->make(['per_page' => 9999], $request->rules())->fails(), 'bounded pagination validation');
+$request->setRouteResolver(fn () => $routes->getByName('sms-manager.test'));
+check($validator->make(['phone' => '+12025550123', 'key' => '00000000-0000-4000-8000-000000000001', 'template' => 'overdue'], $request->rules())->passes() && $validator->make(['phone' => '+12025550123', 'key' => '00000000-0000-4000-8000-000000000001', 'template' => 'arbitrary'], $request->rules())->fails(), 'template allowlist');
+
 foreach (array_reverse($migrations) as $migration) {
     $migration->down();
 }

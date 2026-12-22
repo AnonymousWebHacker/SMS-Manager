@@ -93,24 +93,25 @@ final class Queue
 
                     continue;
                 }
-                $this->deliver($row->id, $invoice->phone, $invoice->text($reminder));
+                $this->deliver($row->id, $invoice->phone, $invoice->text($reminder, $row->offset_days === null ? null : (int) $row->offset_days));
             } catch (Throwable) {
                 $query->update(['state' => 'failed']);
             }
         }
     }
 
-    public function test(string $phone, string $key): void
+    public function test(string $phone, string $key, ?string $template = null): void
     {
         if (! preg_match('/^\+[1-9]\d{7,14}$/D', $phone)) {
             throw new \DomainException;
         }
+        $text = $template === null ? 'Saldar | SMS de prueba.' : Invoice::sample($template);
         $now = CarbonImmutable::now(self::ZONE);
         $dedup = 'test:'.$key;
         if (! DB::table(self::MESSAGES)->insertOrIgnore(['kind' => 'test', 'dedup' => $dedup, 'local_day' => $now->toDateString(), 'scheduled_at' => $now->timestamp, 'claimed_at' => $now->timestamp])) {
             return;
         }
-        $this->deliver(DB::table(self::MESSAGES)->where('dedup', $dedup)->value('id'), $phone, 'Saldar | SMS de prueba.', manualTest: true);
+        $this->deliver(DB::table(self::MESSAGES)->where('dedup', $dedup)->value('id'), $phone, $text, manualTest: true);
     }
 
     private function deliver(int $id, string $phone, string $text, bool $manualTest = false): void
@@ -146,6 +147,17 @@ final class Queue
                 $query->update(['state' => $state]);
             }
         }
+    }
+
+    public function historyPage(int $page, int $size): array
+    {
+        if (! in_array($size, [25, 50, 100], true) || $page < 1) {
+            throw new \DomainException('Invalid history page');
+        }
+        $rows = DB::table(self::MESSAGES)->orderByDesc('id')->offset(($page - 1) * $size)->limit($size + 1)
+            ->get(['id', 'company_id', 'invoice_id', 'kind', 'scheduled_at', 'state']);
+
+        return ['data' => $rows->take($size)->values()->all(), 'page' => $page, 'per_page' => $size, 'has_more' => $rows->count() > $size];
     }
 
     public function history(int $page): array

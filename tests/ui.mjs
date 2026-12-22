@@ -15,7 +15,7 @@ const vue = await import("vue");
 window.__invoiceshelf_vue = vue;
 let page,
   admin = false,
-  saved;
+  saved, lastHistory, lastTest;
 const client = {
   async get(path) {
     if (path.endsWith("access")) return { data: { admin } };
@@ -29,9 +29,12 @@ const client = {
         },
       };
     if (path.endsWith("gateway"))
-      return { data: { linked: false, connected: false } };
-    return { data: [] };
+      return { data: { linked: true, connected: true, templates: { invoice: { label: "Factura creada", text: "Hola, {cliente}" }, overdue: { label: "Factura atrasada", text: "Factura vencida" } } } };
+    lastHistory = path;
+    const params = new URL("https://example.test" + path).searchParams;
+    return { data: { data: [], page: Number(params.get("page")), per_page: Number(params.get("per_page")), has_more: true } };
   },
+  async post(path, data) { lastTest = data; return { data: [] }; },
   async put(path, data) {
     saved = data;
     return { data };
@@ -74,7 +77,31 @@ for (admin of [false, true]) {
     el.querySelector("form").dispatchEvent(new window.Event("submit"));
     await vue.nextTick();
     assert.deepEqual(saved.days, [-1, 0, 2]);
-  } else assert.ok(el.querySelector("input[type=password]"));
+  } else {
+    assert.ok(el.textContent.includes("Plantillas globales"));
+    assert.ok(!el.querySelector("table"));
+    const phone = el.querySelector("input[type=tel]");
+    phone.value = "+12025550123";
+    phone.dispatchEvent(new window.Event("input"));
+    await vue.nextTick();
+    el.querySelector(".template-card button").click();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(lastTest.template, "invoice");
+    assert.equal(lastTest.phone, "+12025550123");
+    el.querySelector(".sms-tabs button:nth-child(2)").click();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.ok(el.querySelector("table"));
+    assert.ok(!el.textContent.includes("Plantillas globales"));
+    assert.match(lastHistory, /page=1&per_page=25/);
+    const size = el.querySelector("select");
+    size.value = "100";
+    size.dispatchEvent(new window.Event("change"));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.match(lastHistory, /page=1&per_page=100/);
+    [...el.querySelectorAll("button")].find(b => b.textContent.trim() === "Siguiente").click();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.match(lastHistory, /page=2&per_page=100/);
+  }
   app.unmount();
 }
 console.log("OK compiled SPA registration and role views");

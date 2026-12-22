@@ -32,7 +32,7 @@ final class Controller
     {
         abort_unless($this->access($request)['admin'], 403);
 
-        return $gateway->status();
+        return $gateway->status() + ['templates' => Invoice::templates()];
     }
 
     public function link(Input $request, Gateway $gateway): array
@@ -44,7 +44,7 @@ final class Controller
             abort(502, 'No se pudo vincular el dispositivo.');
         }
 
-        return $gateway->status();
+        return $gateway->status() + ['templates' => Invoice::templates()];
     }
 
     public function unlink(Request $request, Gateway $gateway): array
@@ -52,13 +52,13 @@ final class Controller
         abort_unless($this->access($request)['admin'], 403);
         $gateway->unlink();
 
-        return $gateway->status();
+        return $gateway->status() + ['templates' => Invoice::templates()];
     }
 
     public function test(Input $request, Queue $queue): array
     {
         try {
-            $queue->test($request->validated('phone'), $request->validated('key'));
+            $queue->test($request->validated('phone'), $request->validated('key'), $request->validated('template'));
         } catch (\DomainException) {
             abort(403);
         }
@@ -68,6 +68,6 @@ final class Controller
 
     public function history(Input $request, Queue $queue): array
     {
-        return $queue->history($request->integer('page', 1));
+        return $queue->historyPage($request->integer('page', 1), $request->integer('per_page', 25));
     }
 }

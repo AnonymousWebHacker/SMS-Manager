@@ -6,6 +6,9 @@ const view = ref(""),
   busy = ref(false),
   notice = ref(""),
   page = ref(1),
+  pageSize = ref(25),
+  hasMore = ref(false),
+  tab = ref("settings"),
   history = ref([]),
   phone = ref("");
 const gateway = ref({}),
@@ -40,13 +43,17 @@ async function run(action) {
   }
 }
 async function load(n) {
-  const response = await client.get(url + "history?page=" + n);
-  history.value = response.data;
-  page.value = n;
+  const response = await client.get(url + "history?page=" + n + "&per_page=" + pageSize.value);
+  history.value = response.data.data;
+  hasMore.value = response.data.has_more;
+  page.value = response.data.page;
 }
 async function refresh() {
   gateway.value = (await client.get(url + "gateway")).data;
-  await load(1);
+}
+function openTab(next) {
+  tab.value = next;
+  if (next === "history") run(() => load(1));
 }
 onMounted(() =>
   run(async () => {
@@ -97,16 +104,14 @@ function connect() {
 async function disconnect() {
   gateway.value = (await client.delete(url + "gateway")).data;
 }
-function test() {
+function test(template) {
   run(async () => {
-    history.value = (
-      await client.post(url + "test", {
-        phone: phone.value,
-        key: crypto.randomUUID(),
-      })
-    ).data;
-    page.value = 1;
-    phone.value = "";
+    await client.post(url + "test", {
+      phone: phone.value,
+      key: crypto.randomUUID(),
+      ...(typeof template === "string" ? { template } : {}),
+    });
+    notice.value = "Prueba procesada. Consulta su estado en el historial.";
   });
 }
 </script>
@@ -165,6 +170,11 @@ function test() {
         </section>
       </form>
       <template v-if="view === 'admin'">
+        <nav class="sms-tabs" aria-label="Secciones de SMS Manager">
+          <button type="button" :class="{ active: tab === 'settings' }" :aria-pressed="tab === 'settings'" @click="openTab('settings')">Ajustes</button>
+          <button type="button" :class="{ active: tab === 'history' }" :aria-pressed="tab === 'history'" :disabled="busy" @click="openTab('history')">Historial de SMS</button>
+        </nav>
+        <template v-if="tab === 'settings'">
         <section>
           <div class="bar">
             <h2>SMS Gateway para Android</h2>
@@ -216,7 +226,7 @@ function test() {
                 Desvincular
               </button>
             </div>
-            <form class="bar" @submit.prevent="test">
+            <form class="bar" @submit.prevent="test()">
               <label
                 >Número destinatario de prueba<input
                   type="tel"
@@ -230,8 +240,25 @@ function test() {
           </template>
         </section>
         <section>
+          <div>
+            <h2>Plantillas globales</h2>
+            <p>Se usan para todas las empresas. Los envíos de prueba usan datos ficticios y el número destinatario indicado arriba.</p>
+          </div>
+          <div class="template-card" v-for="(template, key) in gateway.templates" :key="key">
+            <h3>{{ template.label }}</h3>
+            <p>{{ template.text }}</p>
+            <button class="secondary" type="button" :disabled="busy || !gateway.linked || !/^\+[1-9][0-9]{7,14}$/.test(phone)" @click="test(key)">Enviar prueba</button>
+          </div>
+        </section>
+        </template>
+        <section v-else>
           <div class="bar">
             <h2>Historial de SMS</h2>
+            <label>Envíos por página
+              <select v-model.number="pageSize" :disabled="busy" @change="run(() => load(1))">
+                <option :value="25">25</option><option :value="50">50</option><option :value="100">100</option>
+              </select>
+            </label>
             <button
               class="secondary"
               :disabled="busy"
@@ -263,7 +290,7 @@ function test() {
             </table>
           </div>
           <p v-if="!history.length">Sin mensajes en esta página.</p>
-          <div class="bar" v-if="page > 1 || history.length === 25">
+          <div class="bar pagination" v-if="page > 1 || hasMore">
             <button
               class="secondary"
               :disabled="busy || page === 1"
@@ -271,9 +298,10 @@ function test() {
             >
               Anterior
             </button>
+            <span>Página {{ page }}</span>
             <button
               class="secondary"
-              :disabled="busy || history.length < 25"
+              :disabled="busy || !hasMore"
               @click="run(() => load(page + 1))"
             >
               Siguiente
@@ -354,6 +382,31 @@ button:disabled {
   opacity: 0.55;
   cursor: wait;
 }
+.sms-tabs {
+  display: flex;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--color-line-default);
+  margin-bottom: 1.25rem;
+}
+.sms-tabs button {
+  background: transparent;
+  color: var(--color-body);
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.sms-tabs button.active {
+  color: var(--color-heading);
+  border-bottom-color: var(--color-btn-primary);
+}
+.template-card {
+  display: grid;
+  gap: .75rem;
+  border: 1px solid var(--color-line-default);
+  border-radius: .75rem;
+  padding: 1rem;
+}
+.template-card h3 { font-weight: 600; color: var(--color-heading); }
+.template-card p { overflow-wrap: anywhere; white-space: pre-wrap; }
 .scroll {
   overflow: auto;
   min-width: 0;
