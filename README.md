@@ -61,7 +61,7 @@ Desvincular elimina el secreto local. La revocación remota requiere permisos
 que no se solicitan. La actividad reciente se estima con una ventana de veinte minutos: SMSGate puede actualizar lastSeen cada quince minutos en reposo. Se distingue actividad antigua, vínculo ausente y estado no verificable.
 
 El superadministrador puede enviar una prueba manual a un número válido E.164 con autorización del destinatario. Para automatización, la lista `SMS_MANAGER_TEST_NUMBERS`, separada por comas, sigue vacía por defecto. Actualizar la caché de
-configuración al cambiarla. Usar únicamente datos ficticios. Las plantillas globales fijas distinguen factura creada, antes del vencimiento, vencimiento hoy y factura atrasada. En Ajustes, el superadministrador puede probar cada plantilla con datos ficticios. El historial se pagina en 25, 50 o 100 envíos. El SMS contiene datos de la factura que pasan por SMSGate.
+configuración al cambiarla. Usar únicamente datos ficticios. Las plantillas globales distinguen factura creada, antes del vencimiento, vencimiento hoy y factura atrasada. En Ajustes, solo el superadministrador puede editar y guardar el texto de cada plantilla (hasta 600 caracteres, con las variables {cliente}, {empresa}, {monto}, {vencimiento} y {enlace}; el enlace es obligatorio). La prueba con datos ficticios y el envío automático usan la misma plantilla guardada. Las empresas no pueden modificar estos textos. El historial se pagina en 25, 50 o 100 envíos. El SMS contiene datos de la factura que pasan por SMSGate.
 
 Los horarios se interpretan en America/Lima. Si ya pasó la hora de emisión
 programada, se toma la del día siguiente. Los desplazamientos negativos
@@ -102,6 +102,7 @@ php tests/gateway.php
 php tests/consent.php
 php tests/reader.php
 php tests/backfill.php
+php tests/templates.php
 ../InvoiceShelf/vendor/bin/pint --test app config database routes tests
 ../InvoiceShelf/vendor/bin/invoiceshelf-module validate-package .
 ```
