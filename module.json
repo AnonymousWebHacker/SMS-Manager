@@ -1,7 +1,7 @@
 {
     "name": "SmsManager",
     "alias": "smsmanager",
-    "description": "Saldar invoice SMS and due reminders",
+    "description": "Envía notificaciones de facturas y recordatorios por SMS con horarios configurables por empresa.",
     "keywords": [
         "sms",
         "reminders"
@@ -33,6 +33,7 @@
     },
     "dependency_policy": "host-provided-only",
     "assets": [
-        "dist/init.js", "dist/style.css"
+        "dist/init.js",
+        "dist/style.css"
     ]
 }
