@@ -148,5 +148,7 @@ try {
     throw new Exception('not denied');
 } catch (DomainException) {
 }
-$migration->down();
+foreach (array_reverse($migrations) as $migration) {
+    $migration->down();
+}
 check(! $app['db.schema']->hasTable('sms_manager_messages'), 'rollback');

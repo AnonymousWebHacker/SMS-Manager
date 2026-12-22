@@ -7,6 +7,7 @@ use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\Event;
 use InvoiceShelf\Modules\Registry;
 use InvoiceShelf\Modules\Support\ModuleServiceProvider;
+use Modules\SmsManager\ConsentCommand;
 use Modules\SmsManager\Dispatch;
 use Modules\SmsManager\Gateway;
 use Modules\SmsManager\Host;
@@ -16,7 +17,7 @@ use Modules\SmsManager\UnavailableHost;
 
 final class SmsManagerServiceProvider extends ModuleServiceProvider
 {
-    protected array $commands = [Dispatch::class];
+    protected array $commands = [Dispatch::class, ConsentCommand::class];
 
     protected string $name = 'SmsManager';
 

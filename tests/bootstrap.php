@@ -40,5 +40,9 @@ $db = new Manager($app);
 $db->addConnection(['driver' => 'sqlite', 'database' => ':memory:']);
 $app->instance('db', $db->getDatabaseManager());
 $app->instance('db.schema', $db->getConnection()->getSchemaBuilder());
-$migration = require glob($root.'/database/migrations/*.php')[0];
-$migration->up();
+$migrations = [];
+foreach (glob($root.'/database/migrations/*.php') as $file) {
+    $migration = require $file;
+    $migration->up();
+    $migrations[] = $migration;
+}

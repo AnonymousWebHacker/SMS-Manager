@@ -7,8 +7,12 @@ require __DIR__.'/../../InvoiceShelf/vendor/autoload.php';
 $db = new PostgresConnection(fn () => throw new LogicException);
 $db->useDefaultSchemaGrammar();
 Schema::swap($db->getSchemaBuilder());
-$m = require glob(__DIR__.'/../database/migrations/*.php')[0];
+$files = glob(__DIR__.'/../database/migrations/*.php');
 foreach (['up', 'down'] as $method) {
-    $ddl[$method] = array_column($db->pretend(fn () => $m->$method()), 'query');
+    $ddl[$method] = [];
+    foreach ($method === 'up' ? $files : array_reverse($files) as $file) {
+        $m = require $file;
+        array_push($ddl[$method], ...array_column($db->pretend(fn () => $m->$method()), 'query'));
+    }
 }
 echo json_encode($ddl, JSON_THROW_ON_ERROR);
