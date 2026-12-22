@@ -15,13 +15,13 @@ final class Templates
 
     public static function defaults(): array
     {
-        $details = 'Hola, {cliente}. {empresa}: {monto}. Vencimiento: {vencimiento}. Pagar factura: {enlace}';
+        $details = "Hola, {cliente}.\n- {empresa}\n- Monto: {monto}\n- Vencimiento: {vencimiento}\nPagar factura: {enlace}";
 
         return [
-            'invoice' => ['label' => 'Factura creada', 'text' => 'Saldar | Nueva factura. '.$details],
-            'before' => ['label' => 'Antes del vencimiento', 'text' => 'Saldar | Recordatorio de pago. '.$details],
-            'due' => ['label' => 'Vence hoy', 'text' => 'Saldar | Recordatorio: tu factura vence hoy. '.$details],
-            'overdue' => ['label' => 'Factura atrasada', 'text' => 'Saldar | Recordatorio: factura vencida. '.$details],
+            'invoice' => ['label' => 'Factura creada', 'text' => "Saldar | Nueva factura.\n".$details],
+            'before' => ['label' => 'Antes del vencimiento', 'text' => "Saldar | Recordatorio de pago.\n".$details],
+            'due' => ['label' => 'Vence hoy', 'text' => "Saldar | Recordatorio: tu factura vence hoy.\n".$details],
+            'overdue' => ['label' => 'Factura atrasada', 'text' => "Saldar | Recordatorio: factura vencida.\n".$details],
         ];
     }
 

@@ -24,6 +24,11 @@ $app->instance('validator', new Factory(new Translator(new ArrayLoader, 'en')));
 $templates = app(Templates::class);
 $defaults = Templates::defaults();
 check($templates->all() === $defaults, 'four default global templates');
+foreach ($defaults as $key => $template) {
+    check(substr_count($template['text'], "\n") === 5 && str_ends_with($template['text'], 'Pagar factura: {enlace}'), 'multiline default '.$key);
+    check(Templates::validateText($template['text']) === $template['text'], 'line breaks survive validation '.$key);
+}
+
 $controller = new TemplateController;
 $actor = new class
 {
