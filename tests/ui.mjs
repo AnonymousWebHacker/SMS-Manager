@@ -32,7 +32,7 @@ const client = {
       return { data: { linked: true, connected: true, templates: { invoice: { label: "Factura creada", text: "Hola, {cliente}" }, overdue: { label: "Factura atrasada", text: "Factura vencida" } } } };
     lastHistory = path;
     const params = new URL("https://example.test" + path).searchParams;
-    return { data: { data: [], page: Number(params.get("page")), per_page: Number(params.get("per_page")), has_more: true } };
+    return { data: { data: [{id: 1, company_id: 5, invoice_id: 7, kind: "invoice", state: "delivered", scheduled_at: 1797973000}], page: Number(params.get("page")), per_page: Number(params.get("per_page")), has_more: true } };
   },
   async post(path, data) { lastTest = data; return { data: [] }; },
   async put(path, data) {
@@ -94,6 +94,19 @@ for (const [selected, isAdmin, expectedAdmin] of [[page, false, false], [page, t
     el.querySelector("form").dispatchEvent(new window.Event("submit"));
     await vue.nextTick();
     assert.deepEqual(saved.days, [-1, 0, 2]);
+    const switches = el.querySelectorAll('input[role="switch"]');
+    assert.equal(switches.length, 2);
+    for (const control of switches) {
+      assert.equal(control.checked, true);
+      control.checked = false;
+      control.dispatchEvent(new window.Event("change"));
+    }
+    await vue.nextTick();
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    el.querySelector("form").dispatchEvent(new window.Event("submit"));
+    await vue.nextTick();
+    assert.equal(saved.enabled, false);
+    assert.deepEqual(saved.days, [-1, 2]);
   } else {
     assert.ok(el.textContent.includes("Plantillas globales"));
     assert.ok(!el.querySelector("table"));
@@ -108,6 +121,8 @@ for (const [selected, isAdmin, expectedAdmin] of [[page, false, false], [page, t
     el.querySelector(".sms-tabs button:nth-child(2)").click();
     await new Promise((resolve) => setTimeout(resolve, 10));
     assert.ok(el.querySelector("table"));
+    assert.equal(el.querySelector(".history-status.delivered").textContent.trim(), "Entregado");
+    assert.ok(el.textContent.includes("Mostrando 1–1"));
     assert.ok(!el.textContent.includes("Plantillas globales"));
     assert.match(lastHistory, /page=1&per_page=25/);
     const size = el.querySelector("select");

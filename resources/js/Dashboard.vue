@@ -1,5 +1,5 @@
 <script setup>
-import { ref, onMounted, reactive } from "vue";
+import { computed, ref, onMounted, reactive } from "vue";
 const { client, scope } = defineProps({ client: { type: Object, required: true }, scope: { type: String, default: "auto" } });
 const url = "/api/v1/sms-manager/";
 const view = ref(""),
@@ -15,6 +15,9 @@ const gateway = ref({}),
   form = ref({ days: [] }),
   link = reactive({ username: "", password: "", device: "", sim: 1 });
 const days = reactive({ before: "", after: "", today: false });
+const phoneValid = computed(() => /^\+[1-9][0-9]{7,14}$/.test(phone.value));
+const historyStart = computed(() => history.value.length ? (page.value - 1) * pageSize.value + 1 : 0);
+const historyEnd = computed(() => history.value.length ? historyStart.value + history.value.length - 1 : 0);
 const states = {
   pending: "Pendiente",
   sent: "Enviado",
@@ -126,53 +129,58 @@ function test(template) {
     <div class="sms-shell" :aria-busy="busy">
       <p v-if="notice" class="notice" role="status">{{ notice }}</p>
       <p v-if="!view && busy">Cargando…</p>
-      <form v-if="view === 'owner'" @submit.prevent="save">
-        <section>
-          <h2>Notificaciones por SMS</h2>
-          <label class="check"
-            ><input type="checkbox" v-model="form.enabled" />Activar SMS para
-            esta empresa</label
-          >
-          <p>Todos los horarios corresponden a Perú (America/Lima).</p>
+      <form v-if="view === 'owner'" class="company-settings" @submit.prevent="save">
+        <section class="settings-card">
+          <label class="switch-row">
+            <span class="switch-copy">
+              <span class="setting-label">Enviar notificaciones por SMS</span>
+              <span class="hint">Activa el envío automático de facturas y recordatorios de esta empresa.</span>
+            </span>
+            <span class="switch-control">
+              <input type="checkbox" role="switch" v-model="form.enabled" />
+              <span class="switch-track" aria-hidden="true"></span>
+              <span class="switch-state" aria-hidden="true">{{ form.enabled ? "Activo" : "Inactivo" }}</span>
+            </span>
+          </label>
+          <div class="section-divider"></div>
+          <div>
+            <h2>Horarios de envío</h2>
+            <p class="hint">Hora local de Perú.</p>
+          </div>
           <div class="columns">
-            <label
-              >Hora de envío de facturas<input
-                required
-                type="time"
-                v-model="form.invoice_time"
-            /></label>
-            <label
-              >Hora de los recordatorios<input
-                required
-                type="time"
-                v-model="form.reminder_time"
-            /></label>
+            <label>Facturas nuevas<input required type="time" v-model="form.invoice_time" /></label>
+            <label>Recordatorios de pago<input required type="time" v-model="form.reminder_time" /></label>
           </div>
         </section>
-        <section>
-          <h2>Recordatorios de vencimiento</h2>
-          <p>
-            Separa los días con comas, por ejemplo 1, 3, 7. Deja el campo vacío
-            para omitirlos.
-          </p>
-          <div class="columns">
-            <label
-              >Días antes<input
-                v-model="days.before"
-                pattern="[1-9][0-9]*(, *[1-9][0-9]*)*"
-            /></label>
-            <label
-              >Días después<input
-                v-model="days.after"
-                pattern="[1-9][0-9]*(, *[1-9][0-9]*)*"
-            /></label>
+        <section class="settings-card">
+          <div>
+            <h2>Recordatorios de vencimiento</h2>
+            <p class="hint">Indica los días de anticipación o de atraso. Por ejemplo, 1, 3, 7. Si no deseas recordatorios de ese tipo, deja el campo vacío.</p>
           </div>
-          <label class="check"
-            ><input type="checkbox" v-model="days.today" />El día del
-            vencimiento</label
-          >
+          <div class="columns">
+            <label>Días antes del vencimiento
+              <input v-model="days.before" placeholder="Ej. 1, 3, 7" inputmode="text" pattern="[1-9][0-9]*(, *[1-9][0-9]*)*" />
+            </label>
+            <label>Días después del vencimiento
+              <input v-model="days.after" placeholder="Ej. 1, 3, 7" inputmode="text" pattern="[1-9][0-9]*(, *[1-9][0-9]*)*" />
+            </label>
+          </div>
+          <div class="section-divider"></div>
+          <label class="switch-row">
+            <span class="switch-copy">
+              <span class="setting-label">Enviar también el día del vencimiento</span>
+              <span class="hint">El cliente recibe un recordatorio el mismo día, en el horario indicado arriba.</span>
+            </span>
+            <span class="switch-control">
+              <input type="checkbox" role="switch" v-model="days.today" />
+              <span class="switch-track" aria-hidden="true"></span>
+              <span class="switch-state" aria-hidden="true">{{ days.today ? "Sí" : "No" }}</span>
+            </span>
+          </label>
+        </section>
+        <div class="save-bar">
           <button :disabled="busy">Guardar cambios</button>
-        </section>
+        </div>
       </form>
       <template v-if="view === 'admin'">
         <nav class="sms-tabs" aria-label="Secciones de SMS Manager">
@@ -182,7 +190,7 @@ function test(template) {
         <template v-if="tab === 'settings'">
         <section>
           <div class="bar">
-            <h2>SMS Gateway para Android</h2>
+            <div class="heading-group"><h2>Dispositivo de envío</h2><p class="hint">SMS Gateway para Android</p></div>
             <strong class="gateway-status" :class="{ ok: gateway.connected, warning: gateway.status === 'stale' || gateway.status === 'unknown' }">{{
               gateway.connected ? "Actividad reciente" : !gateway.linked ? "Desvinculado" : gateway.status === "stale" ? "Sin actividad reciente" : "Conexión sin verificar"
             }}</strong>
@@ -219,19 +227,12 @@ function test(template) {
             <button :disabled="busy">Vincular celular</button>
           </form>
           <template v-else>
-            <div class="bar">
-              <button class="secondary" :disabled="busy" @click="run(refresh)">
-                Actualizar estado
-              </button>
-              <button
-                class="secondary"
-                :disabled="busy"
-                @click="run(disconnect)"
-              >
-                Desvincular
-              </button>
+            <div class="gateway-actions">
+              <button class="secondary compact" :disabled="busy" @click="run(refresh)">Actualizar estado</button>
+              <button class="text-danger compact" :disabled="busy" @click="run(disconnect)">Desvincular</button>
             </div>
-            <form class="bar" @submit.prevent="test()">
+            <div class="section-divider"></div>
+            <form class="test-form" @submit.prevent="test()">
               <label
                 >Número destinatario de prueba<input
                   type="tel"
@@ -240,79 +241,73 @@ function test(template) {
                   placeholder="+51…"
                   pattern="\+[1-9][0-9]{7,14}"
               /></label>
-              <button :disabled="busy">Enviar SMS de prueba</button>
+              <button :disabled="busy || !phoneValid">Enviar SMS de prueba</button>
             </form>
           </template>
         </section>
         <section>
           <div>
             <h2>Plantillas globales</h2>
-            <p>Se usan para todas las empresas. Los envíos de prueba usan datos ficticios y el número destinatario indicado arriba.</p>
+            <p class="hint">Mensajes fijos de Saldar para todas las empresas. Prueba cada plantilla con el número indicado arriba y datos ficticios.</p>
           </div>
           <div class="template-grid">
           <div class="template-card" v-for="(template, key) in gateway.templates" :key="key">
             <h3>{{ template.label }}</h3>
             <p>{{ template.text }}</p>
-            <button class="secondary" type="button" :disabled="busy || !gateway.linked || !/^\+[1-9][0-9]{7,14}$/.test(phone)" @click="test(key)">Enviar prueba</button>
+            <button class="secondary compact" type="button" :disabled="busy || !gateway.linked || !phoneValid" @click="test(key)">Enviar prueba</button>
           </div>
           </div>
         </section>
         </template>
-        <section v-else>
-          <div class="bar">
-            <h2>Historial de SMS</h2>
-            <label>Envíos por página
-              <select v-model.number="pageSize" :disabled="busy" @change="run(() => load(1))">
-                <option :value="25">25</option><option :value="50">50</option><option :value="100">100</option>
-              </select>
-            </label>
-            <button
-              class="secondary"
-              :disabled="busy"
-              @click="run(() => load(page))"
-            >
-              Actualizar
-            </button>
+        <section v-else class="history-card">
+          <div class="history-toolbar">
+            <div>
+              <h2>Últimos envíos</h2>
+              <p class="hint">Estado de los mensajes enviados desde Saldar.</p>
+            </div>
+            <div class="history-actions">
+              <label class="page-size">Mostrar
+                <select v-model.number="pageSize" :disabled="busy" @change="run(() => load(1))">
+                  <option :value="25">25</option><option :value="50">50</option><option :value="100">100</option>
+                </select>
+              </label>
+              <button class="secondary compact" :disabled="busy" @click="run(() => load(page))">Actualizar</button>
+            </div>
           </div>
           <div class="scroll">
-            <table>
+            <table class="history-table">
               <thead>
                 <tr>
-                  <th>Empresa</th>
-                  <th>Factura</th>
-                  <th>Tipo</th>
-                  <th>Fecha (Perú)</th>
-                  <th>Estado</th>
+                  <th scope="col">Empresa</th>
+                  <th scope="col">Factura</th>
+                  <th scope="col">Tipo</th>
+                  <th scope="col">Fecha programada (Perú)</th>
+                  <th scope="col">Estado</th>
                 </tr>
               </thead>
               <tbody>
                 <tr v-for="row in history" :key="row.id">
-                  <td>{{ row.company_id ?? "—" }}</td>
-                  <td>{{ row.invoice_id ?? "—" }}</td>
-                  <td>{{ types[row.kind] }}</td>
-                  <td>{{ date.format(row.scheduled_at * 1000) }}</td>
-                  <td><span class="history-status" :class="row.state">{{ states[row.state] ?? row.state }}</span></td>
+                  <td data-label="Empresa">{{ row.company_id ? '#' + row.company_id : "—" }}</td>
+                  <td data-label="Factura">{{ row.invoice_id ? '#' + row.invoice_id : "—" }}</td>
+                  <td data-label="Tipo">{{ types[row.kind] ?? row.kind }}</td>
+                  <td data-label="Fecha (Perú)" class="history-date">{{ date.format(row.scheduled_at * 1000) }}</td>
+                  <td data-label="Estado"><span class="history-status" :class="row.state">{{ states[row.state] ?? row.state }}</span></td>
                 </tr>
               </tbody>
             </table>
+            <div v-if="!history.length && !busy" class="empty-history">
+              <strong>Sin mensajes</strong>
+              <p class="hint">Los envíos de prueba y los avisos aparecerán aquí.</p>
+            </div>
+            <p v-if="busy && !history.length" class="empty-history">Cargando envíos…</p>
           </div>
-          <p v-if="!history.length">Sin mensajes en esta página.</p>
-          <div class="bar pagination" v-if="page > 1 || hasMore">
-            <button
-              class="secondary"
-              :disabled="busy || page === 1"
-              @click="run(() => load(page - 1))"
-            >
-              Anterior
-            </button>
-            <span>Página {{ page }}</span>
-            <button
-              class="secondary"
-              :disabled="busy || !hasMore"
-              @click="run(() => load(page + 1))"
-            >
-              Siguiente
-            </button>
+          <div class="history-footer">
+            <span class="hint">{{ history.length ? `Mostrando ${historyStart}–${historyEnd}` : "0 envíos" }}</span>
+            <div class="pagination" v-if="page > 1 || hasMore">
+              <button class="secondary compact" :disabled="busy || page === 1" @click="run(() => load(page - 1))">Anterior</button>
+              <span>Pág. {{ page }}</span>
+              <button class="secondary compact" :disabled="busy || !hasMore" @click="run(() => load(page + 1))">Siguiente</button>
+            </div>
           </div>
         </section>
       </template>
@@ -320,186 +315,96 @@ function test(template) {
   </BasePage>
 </template>
 <style scoped>
-.sms-shell {
-  max-width: 72rem;
-  color: var(--color-body);
-  font-size: 0.9rem;
+.sms-shell { width: 100%; max-width: 70rem; color: var(--color-body); font-size: .875rem; line-height: 1.4; }
+section, form { display: grid; min-width: 0; gap: .9rem; }
+section { margin-bottom: .85rem; background: var(--color-surface); border: 1px solid var(--color-line-default); border-radius: .8rem; padding: clamp(.9rem, 2vw, 1.35rem); }
+.company-settings { gap: .7rem; max-width: 52rem; }
+.company-settings section { margin: 0; }
+h2 { margin: 0; font-size: 1rem; font-weight: 650; color: var(--color-heading); }
+h3 { margin: 0; font-size: .9rem; font-weight: 650; color: var(--color-heading); }
+p { margin: 0; }
+.hint { color: var(--color-muted); font-size: .8rem; line-height: 1.45; margin-top: .2rem; }
+.columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+label { display: grid; gap: .35rem; min-width: 0; font-weight: 550; color: var(--color-heading); }
+input:not([type="checkbox"]), select {
+  width: 100%; min-width: 0; min-height: 2.4rem; padding: .5rem .65rem; border: 1px solid var(--color-control-border);
+  border-radius: .48rem; background: var(--color-surface); color: var(--color-heading); color-scheme: inherit; font: inherit;
 }
-section,
-form {
-  display: grid;
-  min-width: 0;
-  gap: 1.25rem;
-}
-section {
-  margin-bottom: 1rem;
-  background: var(--color-surface);
-  border: 1px solid var(--color-line-default);
-  border-radius: 1rem;
-  padding: clamp(1rem, 3vw, 2rem);
-}
-h2 {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: var(--color-heading);
-}
-.columns {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
-  gap: 1rem;
-}
-label {
-  display: grid;
-  gap: 0.45rem;
-  min-width: 0;
-}
-input:not([type="checkbox"]),
-select {
-  width: 100%;
-  min-width: 0;
-  min-height: 2.75rem;
-  padding: 0.65rem 0.8rem;
-  border: 1px solid var(--color-control-border);
-  border-radius: 0.5rem;
-  background: var(--color-surface);
-  color: var(--color-heading);
-  color-scheme: inherit;
-}
-input::placeholder {
-  color: var(--color-muted);
-  opacity: 1;
-}
-input[type="checkbox"] {
-  accent-color: var(--color-btn-primary);
-  width: 1.1rem;
-  height: 1.1rem;
-}
-input:focus-visible, select:focus-visible, button:focus-visible {
-  outline: 2px solid var(--color-focus);
-  outline-offset: 2px;
-}
-.check,
-.bar {
-  display: flex;
-  gap: 0.8rem;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.bar {
-  justify-content: space-between;
-  align-items: end;
-}
+input::placeholder { color: var(--color-muted); opacity: 1; }
+input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.section-divider { border-top: 1px solid var(--color-line-default); }
+.switch-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; cursor: pointer; min-height: 3.25rem; }
+.switch-copy { display: grid; gap: .15rem; min-width: 0; }
+.setting-label { color: var(--color-heading); font-size: .92rem; font-weight: 650; }
+.switch-copy .hint { font-weight: 400; }
+.switch-control { position: relative; display: flex; flex-direction: column; gap: .15rem; align-items: center; flex: 0 0 3.6rem; }
+.switch-control input { position: absolute; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.switch-track { width: 2.6rem; height: 1.5rem; border-radius: 99rem; border: 1px solid var(--color-control-border); background: var(--color-surface-muted); display: flex; align-items: center; padding: .15rem; transition: background-color .18s, border-color .18s; }
+.switch-track::after { content: ""; width: 1rem; height: 1rem; border-radius: 50%; background: var(--color-muted); transition: transform .18s; }
+.switch-control input:checked + .switch-track { background: var(--color-btn-primary); border-color: var(--color-btn-primary); }
+.switch-control input:checked + .switch-track::after { transform: translateX(1.05rem); background: var(--color-on-primary, #fff); }
+.switch-control input:focus-visible + .switch-track { outline: 2px solid var(--color-focus); outline-offset: 3px; }
+.switch-state { font-size: .7rem; color: var(--color-muted); font-weight: 600; }
+.save-bar { display: flex; justify-content: flex-end; }
+.bar, .history-toolbar { display: flex; gap: .65rem; justify-content: space-between; align-items: center; flex-wrap: wrap; }
 button {
-  justify-self: start;
-  background: var(--color-btn-primary);
-  color: var(--color-on-primary, #fff);
-  min-height: 2.75rem;
-  border: 1px solid transparent;
-  font-weight: 600;
-  border-radius: 0.55rem;
-  padding: 0.65rem 1rem;
-  cursor: pointer;
+  justify-self: start; background: var(--color-btn-primary); color: var(--color-on-primary, #fff); min-height: 2.4rem; border: 1px solid transparent;
+  font: inherit; font-weight: 650; border-radius: .48rem; padding: .5rem .85rem; cursor: pointer; line-height: 1.2; white-space: nowrap;
 }
-.secondary {
-  background: var(--color-surface-secondary);
-  color: var(--color-heading);
-  border-color: var(--color-control-border);
+button.compact { min-height: 2.1rem; font-size: .8rem; padding: .35rem .7rem; }
+button.secondary { background: var(--color-surface-secondary); color: var(--color-heading); border-color: var(--color-control-border); }
+button.text-danger { background: transparent; color: var(--color-status-red); border-color: var(--color-line-default); }
+button:not(:disabled):not(.secondary):not(.text-danger):hover { background: var(--color-btn-primary-hover); }
+button.secondary:not(:disabled):hover, button.text-danger:not(:disabled):hover { background: var(--color-hover-strong); }
+button:disabled { background: var(--color-surface-muted); color: var(--color-body); border-color: var(--color-line-strong); cursor: not-allowed; opacity: 1; }
+.gateway-actions { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: .5rem; }
+.test-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; max-width: 38rem; gap: .65rem; }
+.sms-tabs { display: flex; gap: .25rem; margin: 0 0 1rem; border-bottom: 1px solid var(--color-line-default); }
+.sms-tabs button { min-height: 2.5rem; background: transparent; color: var(--color-body); border-radius: .35rem .35rem 0 0; border: 0; border-bottom: 2px solid transparent; padding: .5rem .9rem; }
+.sms-tabs button:not(:disabled):not(.secondary):hover { background: var(--color-hover); color: var(--color-heading); }
+.sms-tabs button.active { color: var(--color-heading); border-bottom-color: var(--color-btn-primary); background: var(--color-surface-secondary); }
+.template-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+.template-card { display: grid; grid-template-rows: auto 1fr auto; gap: .55rem; border: 1px solid var(--color-line-default); border-radius: .65rem; padding: .85rem; background: var(--color-surface-secondary); }
+.template-card p { overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.5; color: var(--color-body); font-size: .83rem; }
+.history-card { gap: .65rem; padding: 0; overflow: hidden; }
+.history-toolbar { padding: .9rem 1rem .4rem; }
+.history-actions, .pagination { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .55rem; }
+.page-size { display: flex; align-items: center; gap: .45rem; font-size: .8rem; white-space: nowrap; }
+.page-size select { width: auto; min-width: 4rem; min-height: 2.1rem; padding: .3rem .45rem; }
+.history-footer { display: flex; justify-content: space-between; align-items: center; gap: .65rem; flex-wrap: wrap; padding: .65rem 1rem .85rem; }
+.pagination span { font-size: .8rem; font-weight: 600; white-space: nowrap; }
+.scroll { overflow: auto; min-width: 0; }
+.history-table { width: 100%; border-collapse: collapse; text-align: left; white-space: nowrap; font-size: .85rem; }
+.history-table th { background: var(--color-surface-secondary); color: var(--color-heading); font-weight: 650; font-size: .78rem; }
+.history-table td { color: var(--color-body); font-variant-numeric: tabular-nums; }
+.history-table th, .history-table td { padding: .55rem .8rem; border-top: 1px solid var(--color-line-default); }
+.history-table tbody tr:hover { background: var(--color-hover); }
+.history-date { white-space: normal; }
+.empty-history { padding: 1.8rem 1rem; text-align: center; border-top: 1px solid var(--color-line-default); }
+.empty-history strong { color: var(--color-heading); }
+.notice { padding: .65rem .85rem; border: 1px solid var(--color-line-strong); background: var(--color-surface-secondary); color: var(--color-heading); border-radius: .5rem; margin-bottom: .8rem; }
+.gateway-status, .history-status { display: inline-flex; align-items: center; gap: .35rem; padding: .2rem .55rem; border-radius: 99rem; background: var(--color-status-gray-bg); color: var(--color-status-gray); font-size: .75rem; font-weight: 650; white-space: nowrap; }
+.gateway-status::before, .history-status::before { content: ""; width: .4rem; height: .4rem; flex: 0 0 .4rem; border-radius: 50%; background: currentColor; }
+.gateway-status.ok, .history-status.delivered { color: var(--color-status-green); background: var(--color-status-green-bg); }
+.gateway-status.warning, .history-status.pending { color: var(--color-status-yellow); background: var(--color-status-yellow-bg); }
+.history-status.sent { color: var(--color-status-blue); background: var(--color-status-blue-bg); }
+.history-status.failed { color: var(--color-status-red); background: var(--color-status-red-bg); }
+@media(max-width: 700px) {
+  .template-grid, .columns { grid-template-columns: 1fr; }
+  .test-form { grid-template-columns: 1fr; }
+  .test-form button { justify-self: stretch; }
+  .history-toolbar { align-items: flex-start; }
+  .history-actions { justify-content: flex-start; }
+  .history-table { white-space: normal; display: block; }
+  .history-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .history-table tbody { display: grid; }
+  .history-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .55rem; border-top: 1px solid var(--color-line-default); padding: .7rem 1rem; }
+  .history-table td { display: grid; gap: .15rem; padding: 0; border: 0; }
+  .history-table td::before { content: attr(data-label); font-size: .72rem; color: var(--color-muted); }
+  .history-status { justify-self: start; }
+  .history-footer { align-items: flex-start; }
+  .history-status, .gateway-status { white-space: normal; }
 }
-button:not(:disabled):not(.secondary):hover { background: var(--color-btn-primary-hover); }
-button.secondary:not(:disabled):hover { background: var(--color-hover-strong); }
-button:disabled {
-  background: var(--color-surface-muted);
-  color: var(--color-body);
-  border-color: var(--color-line-strong);
-  cursor: not-allowed;
-  opacity: 1;
-}
-.sms-tabs {
-  display: flex;
-  gap: 0.5rem;
-  border-bottom: 1px solid var(--color-line-default);
-  margin-bottom: 1.25rem;
-}
-.sms-tabs button {
-  background: transparent;
-  color: var(--color-body);
-  border-radius: 0;
-  border-bottom: 2px solid transparent;
-}
-.sms-tabs button:not(:disabled):not(.secondary):hover {
-  background: var(--color-hover);
-  color: var(--color-heading);
-}
-.sms-tabs button.active {
-  color: var(--color-heading);
-  border-bottom-color: var(--color-btn-primary);
-}
-.template-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 1rem;
-}
-.template-card {
-  display: grid;
-  gap: .75rem;
-  border: 1px solid var(--color-line-default);
-  border-radius: .75rem;
-  padding: 1rem;
-}
-.template-card h3 { font-weight: 600; color: var(--color-heading); }
-.template-card p { overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.55; }
-@media(max-width: 700px) { .template-grid { grid-template-columns: 1fr; } }
-.scroll {
-  overflow: auto;
-  min-width: 0;
-}
-table {
-  width: 100%;
-  text-align: left;
-  white-space: nowrap;
-}
-th,
-td {
-  padding: 0.8rem;
-  border-bottom: 1px solid var(--color-line-default);
-}
-.notice {
-  padding: .85rem 1rem;
-  border: 1px solid var(--color-line-strong);
-  background: var(--color-surface-secondary);
-  color: var(--color-heading);
-  border-radius: .55rem;
-  margin-bottom: 1rem;
-}
-.gateway-status, .history-status {
-  display: inline-block;
-  padding: .25rem .65rem;
-  border-radius: 99rem;
-  background: var(--color-status-gray-bg);
-  color: var(--color-status-gray);
-  font-weight: 600;
-}
-.gateway-status.ok, .history-status.delivered {
-  color: var(--color-status-green);
-  background: var(--color-status-green-bg);
-}
-.gateway-status.warning, .history-status.pending {
-  color: var(--color-status-yellow);
-  background: var(--color-status-yellow-bg);
-}
-.history-status.sent {
-  color: var(--color-status-blue);
-  background: var(--color-status-blue-bg);
-}
-.history-status.failed {
-  color: var(--color-status-red);
-  background: var(--color-status-red-bg);
-}
-@media(max-width: 520px) {
-  .sms-tabs { gap: .15rem; }
-  .sms-tabs button { padding: .65rem .7rem; }
-  .bar > label { flex: 1 1 100%; }
-  .bar > button { flex: 0 1 auto; }
-}
-
+@media(max-width: 520px) { button, button.compact, input:not([type="checkbox"]), select { min-height: 2.75rem; } .sms-tabs { gap: .15rem; } .sms-tabs button { padding: .5rem .65rem; } .save-bar button { width: 100%; } }
+@media(prefers-reduced-motion: reduce) { .switch-track, .switch-track::after { transition: none; } }
 </style>
