@@ -117,7 +117,7 @@ $queue->issued(7, 1);
 $queue->tick();
 $queue->test($phone, 'test-template', 'invoice');
 check($gateway->sent[0] === 'Hola Ada, Empresa ejemplo: S/ 20.00. Fecha 22/12/2026. Paga: https://example.test/f/one', 'scheduled invoice uses saved template');
-check($gateway->sent[1] === 'PRUEBA | Hola Ana, Negocio de ejemplo: S/ 50.00. Fecha 22/12/2026. Paga: https://example.test/f/ejemplo', 'test uses same saved template with fictitious values');
+check($gateway->sent[1] === 'PRUEBA | Hola Valeria Rojas, Academia Brisa Andina: S/ 120.00. Fecha 29/12/2026. Paga: https://example.test/f/7Kp2mQ', 'test uses same saved template with fictitious values');
 foreach (['before' => -3, 'due' => 0, 'overdue' => 3] as $key => $offset) {
     $templates->save($key, 'Editada '.$key.' {enlace}');
     check($invoice->text(true, $offset) === 'Editada '.$key.' https://example.test/f/one', 'scheduled reminder uses edited '.$key);

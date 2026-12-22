@@ -190,6 +190,7 @@ config(['smsmanager.test_numbers' => []]);
 $q->test('+12025550124', 'two');
 $q->test('+12025550124', 'two');
 check(count($fake->sent) === 8 && $q->history(1)[0]->state === 'pending', 'manual admin test accepts a valid number without pilot list and deduplicates');
+check(str_starts_with(end($fake->sent), 'PRUEBA |') && str_contains(end($fake->sent), 'Valeria Rojas') && str_contains(end($fake->sent), 'Academia Brisa Andina') && str_contains(end($fake->sent), 'S/ 120.00') && str_contains(end($fake->sent), 'https://example.test/f/7Kp2mQ'), 'general test renders complete fictional invoice');
 try {
     $q->test('invalid', 'three');
     throw new Exception('not denied');
@@ -211,7 +212,7 @@ $actor->admin = true;
 $actor->ownerRole = false;
 foreach (array_keys(Invoice::templates()) as $template) {
     $q->test('+12025550124', 'template-'.$template, $template);
-    check(str_starts_with(end($fake->sent), 'PRUEBA |') && str_contains(end($fake->sent), 'https://example.test/f/ejemplo') && !str_contains(end($fake->sent), '{cliente}'), 'safe example '.$template);
+    check(str_starts_with(end($fake->sent), 'PRUEBA |') && str_contains(end($fake->sent), 'https://example.test/f/7Kp2mQ') && !str_contains(end($fake->sent), '{cliente}'), 'safe example '.$template);
 }
 check(count(array_unique(array_slice($fake->sent, -4))) === 4, 'four distinct template texts');
 check(str_contains($host->rows[6]->text(true, 1), 'vencida') && str_contains($host->rows[6]->text(true, 0), 'vence hoy'), 'scheduled templates match reminder offset');

@@ -112,7 +112,7 @@ final class Queue
         if (! preg_match('/^\+[1-9]\d{7,14}$/D', $phone)) {
             throw new \DomainException;
         }
-        $text = $template === null ? 'Saldar | SMS de prueba.' : Invoice::sample($template);
+        $text = Invoice::sample($template ?? 'invoice');
         $now = CarbonImmutable::now(self::ZONE);
         $dedup = 'test:'.$key;
         if (! DB::table(self::MESSAGES)->insertOrIgnore(['kind' => 'test', 'dedup' => $dedup, 'local_day' => $now->toDateString(), 'scheduled_at' => $now->timestamp, 'claimed_at' => $now->timestamp])) {

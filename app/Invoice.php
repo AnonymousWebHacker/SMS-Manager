@@ -36,11 +36,12 @@ final readonly class Invoice
     {
         $today = CarbonImmutable::now('America/Lima');
         $due = match ($template) {
+            'invoice' => $today->addDays(7),
             'before' => $today->addDays(3),
             'overdue' => $today->subDays(3),
             default => $today,
         };
-        $invoice = new self(0, 0, 'Ana', 'Negocio de ejemplo', 'S/ 50.00', $due->toDateString(), '', 'https://example.test/f/ejemplo');
+        $invoice = new self(0, 0, 'Valeria Rojas', 'Academia Brisa Andina', 'S/ 120.00', $due->toDateString(), '', 'https://example.test/f/7Kp2mQ');
 
         return 'PRUEBA | '.$invoice->render($template);
     }

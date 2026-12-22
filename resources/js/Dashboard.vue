@@ -13,6 +13,7 @@ const view = ref(""),
   phone = ref("");
 const gateway = ref({}),
   templateDrafts = reactive({}),
+  editingTemplate = ref(""),
   retention = ref({ max_messages: 500, max_days: null }),
   form = ref({ days: [] }),
   link = reactive({ username: "", password: "", device: "", sim: 1 });
@@ -63,18 +64,28 @@ function setGateway(data) {
 async function refresh() {
   setGateway((await client.get(url + "gateway")).data);
 }
+function editTemplate(key) {
+  templateDrafts[key] = gateway.value.templates[key].text;
+  editingTemplate.value = key;
+}
+function cancelTemplate(key) {
+  templateDrafts[key] = gateway.value.templates[key].text;
+  editingTemplate.value = "";
+}
 function templateDirty(key) {
   return templateDrafts[key] !== gateway.value.templates?.[key]?.text;
 }
 function templateValid(key) {
   const text = templateDrafts[key] ?? "";
-  return text.trim().length > 0 && text.length <= 600 && text.includes("{enlace}");
+  const remainder = text.replace(/\{(cliente|empresa|monto|vencimiento|enlace)\}/g, "");
+  return text.trim().length > 0 && text.length <= 600 && text.includes("{enlace}") && !/[{}]/.test(remainder);
 }
 function saveTemplate(key) {
   run(async () => {
     const { data } = await client.put(url + "templates/" + key, { text: templateDrafts[key] });
     gateway.value = { ...gateway.value, templates: data.templates };
     templateDrafts[key] = data.templates[key].text;
+    editingTemplate.value = "";
     notice.value = "Plantilla guardada.";
   });
 }
@@ -282,19 +293,27 @@ function test(template) {
         <section>
           <div>
             <h2>Plantillas globales</h2>
-            <p class="hint">Edita los mensajes de todas las empresas y prueba la versión guardada con datos ficticios. Conserva <code>{enlace}</code> para que el cliente pueda pagar.</p>
-            <div class="variables"><span>Variables:</span> <code>{cliente}</code><code>{empresa}</code><code>{monto}</code><code>{vencimiento}</code><code>{enlace}</code></div>
+            <p class="hint">Mensajes de todas las empresas. Pulsa Editar para modificar una plantilla o Enviar prueba para probarla con una factura ficticia.</p>
+            <div class="variables" v-if="editingTemplate"><span>Variables:</span> <code>{cliente}</code><code>{empresa}</code><code>{monto}</code><code>{vencimiento}</code><code>{enlace}</code></div>
           </div>
           <div class="template-grid">
           <div class="template-card" v-for="(template, key) in gateway.templates" :key="key">
             <h3>{{ template.label }}</h3>
-            <textarea v-model="templateDrafts[key]" :aria-label="'Mensaje de ' + template.label" rows="3" maxlength="600" spellcheck="true"></textarea>
-            <p v-if="!templateValid(key)" class="hint template-error">Escribe un mensaje que incluya {enlace}.</p>
-            <div class="template-actions">
-              <button class="compact" type="button" :disabled="busy || !templateDirty(key) || !templateValid(key)" @click="saveTemplate(key)">Guardar</button>
-              <button class="secondary compact" type="button" :disabled="busy || !gateway.linked || !phoneValid || templateDirty(key)" @click="test(key)">Enviar prueba</button>
-              <span v-if="templateDirty(key)" class="hint">Cambios sin guardar</span>
-            </div>
+            <template v-if="editingTemplate === key">
+              <textarea v-model="templateDrafts[key]" :aria-label="'Mensaje de ' + template.label" rows="3" maxlength="600" spellcheck="true"></textarea>
+              <p v-if="!templateValid(key)" class="hint template-error">Usa solo las variables indicadas y conserva {enlace}.</p>
+              <div class="template-actions">
+                <button class="compact" type="button" :disabled="busy || !templateDirty(key) || !templateValid(key)" @click="saveTemplate(key)">Guardar</button>
+                <button class="secondary compact" type="button" :disabled="busy" @click="cancelTemplate(key)">Cancelar</button>
+              </div>
+            </template>
+            <template v-else>
+              <p>{{ template.text }}</p>
+              <div class="template-actions">
+                <button class="secondary compact" type="button" :disabled="busy || !!editingTemplate" @click="editTemplate(key)">Editar</button>
+                <button class="secondary compact" type="button" :disabled="busy || !gateway.linked || !phoneValid" @click="test(key)">Enviar prueba</button>
+              </div>
+            </template>
           </div>
           </div>
         </section>
