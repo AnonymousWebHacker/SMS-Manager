@@ -47,7 +47,14 @@ final class SmsManagerServiceProvider extends ModuleServiceProvider
                 logger()->warning('SMS Manager could not queue an invoice');
             }
         });
-        Registry::registerMenu('sms-manager', ['title' => 'SMS Manager', 'link' => '/admin/modules/sms-manager/dashboard', 'icon' => 'ChatBubbleLeftRightIcon']);
+        Registry::registerAbility('sms-manager', ['ability' => 'manage-settings', 'name' => 'SMS Manager']);
+        Registry::registerMenu('sms-manager', [
+            'title' => 'SMS Manager',
+            'link' => '/admin/settings/sms-manager',
+            'icon' => 'ChatBubbleLeftRightIcon',
+            'group' => 'company-settings',
+            'ability' => 'sms-manager:manage-settings',
+        ]);
         $this->loadRoutesFrom(module_path($this->name, 'routes/api.php'));
     }
 
