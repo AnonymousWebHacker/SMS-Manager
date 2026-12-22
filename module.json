@@ -3,8 +3,8 @@
     "alias": "smsmanager",
     "description": "Saldar invoice SMS and due reminders",
     "keywords": [
-        "example",
-        "reference"
+        "sms",
+        "reminders"
     ],
     "priority": 0,
     "providers": [
@@ -33,6 +33,6 @@
     },
     "dependency_policy": "host-provided-only",
     "assets": [
-        "dist/init.js"
+        "dist/init.js", "dist/style.css"
     ]
 }

@@ -1,0 +1,17 @@
+{
+  "name": "@saldar/module-sms-manager",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "test": "node tests/ui.mjs && node tests/postgres.mjs"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-vue": "6.0.5",
+    "vite": "8.0.5",
+    "vue": "3.5.31",
+    "@electric-sql/pglite": "0.6.4",
+    "happy-dom": "21.0.4"
+  }
+}

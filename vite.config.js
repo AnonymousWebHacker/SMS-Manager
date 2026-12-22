@@ -1,11 +1,11 @@
-import { defineConfig } from 'vite'
-import vue from '@vitejs/plugin-vue'
-import { readFileSync } from 'node:fs'
-import { resolve } from 'path'
+import { defineConfig } from "vite";
+import vue from "@vitejs/plugin-vue";
+import { readFileSync } from "node:fs";
+import { resolve } from "path";
 
 const moduleManifest = JSON.parse(
-  readFileSync(new URL('./module.json', import.meta.url), 'utf8')
-)
+  readFileSync(new URL("./module.json", import.meta.url), "utf8"),
+);
 
 /**
  * Keep the module on the host application's Vue instance. This also makes
@@ -13,20 +13,20 @@ const moduleManifest = JSON.parse(
  */
 function vueGlobalPlugin() {
   return {
-    name: 'invoiceshelf-vue-global',
-    enforce: 'pre',
+    name: "invoiceshelf-vue-global",
+    enforce: "pre",
     resolveId(source) {
-      if (source === 'vue') {
-        return { id: 'vue', external: true }
+      if (source === "vue") {
+        return { id: "vue", external: true };
       }
     },
     renderChunk(code) {
       return code.replace(
         /import\s*(\{[^}]+\})\s*from\s*"vue"\s*;?/g,
-        'const $1 = window.__invoiceshelf_vue;'
-      )
+        "const $1 = window.__invoiceshelf_vue;",
+      );
     },
-  }
+  };
 }
 
 export default defineConfig({
@@ -34,12 +34,13 @@ export default defineConfig({
     __MODULE_VERSION__: JSON.stringify(moduleManifest.version),
   },
   build: {
-    outDir: resolve(import.meta.dirname, 'dist'),
+    outDir: resolve(import.meta.dirname, "dist"),
     emptyOutDir: true,
     lib: {
-      entry: resolve(import.meta.dirname, 'resources/js/init.ts'),
-      formats: ['es'],
-      fileName: () => 'init.js',
+      entry: resolve(import.meta.dirname, "resources/js/init.ts"),
+      formats: ["es"],
+      cssFileName: "style",
+      fileName: () => "init.js",
     },
   },
   plugins: [
@@ -55,7 +56,7 @@ export default defineConfig({
   ],
   resolve: {
     alias: {
-      '@': resolve(import.meta.dirname, 'resources/js'),
+      "@": resolve(import.meta.dirname, "resources/js"),
     },
   },
-})
+});
