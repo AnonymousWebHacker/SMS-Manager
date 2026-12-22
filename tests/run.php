@@ -26,6 +26,8 @@ $actor = new class
 
     public bool $owner = true;
 
+    public bool $ownerRole = false;
+
     public bool $permitted = false;
 
     public function can($ability)
@@ -41,6 +43,11 @@ $actor = new class
     public function isActingIn($company)
     {
         return $company === 7;
+    }
+
+    public function canManageCompanyProfile($company)
+    {
+        return $this->isActingIn($company) && ($this->owner || $this->ownerRole);
     }
 
     public function isSuperAdmin()
@@ -63,6 +70,12 @@ check(! $request->authorize(), 'wrong scope');
 $request->headers->set('company', '7');
 $actor->owner = false;
 check(! $request->authorize(), 'member denied');
+$actor->ownerRole = true;
+check($request->authorize(), 'non-positional Propietario role allowed');
+$request->headers->set('company', '8');
+check(! $request->authorize(), 'Propietario role denied outside company scope');
+$request->headers->set('company', '7');
+$actor->ownerRole = false;
 $actor->permitted = true;
 check($request->authorize(), 'delegated settings ability');
 $request->headers->set('company', '8');

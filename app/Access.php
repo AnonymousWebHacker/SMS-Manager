@@ -10,6 +10,6 @@ final class Access
     {
         $id = $request->header('company');
 
-        return is_string($id) && ctype_digit($id) && (int) $id > 0 && $request->user()->isActingIn((int) $id) && ($request->user()->isOwner() || $request->user()->can('sms-manager:manage-settings'));
+        return is_string($id) && ctype_digit($id) && (int) $id > 0 && $request->user()->isActingIn((int) $id) && ($request->user()->canManageCompanyProfile((int) $id) || $request->user()->can('sms-manager:manage-settings'));
     }
 }
