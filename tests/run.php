@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Translation\ArrayLoader;
 use Illuminate\Translation\Translator;
 use Illuminate\Validation\Factory;
+use Modules\SmsManager\Controller;
 use Modules\SmsManager\Gateway;
 use Modules\SmsManager\Host;
 use Modules\SmsManager\Input;
@@ -84,6 +85,11 @@ $request->headers->set('company', '7');
 $actor->permitted = false;
 $request->setRouteResolver(fn () => $routes->getByName('sms-manager.test'));
 check(! $request->authorize(), 'admin required');
+$request->setRouteResolver(fn () => $routes->getByName('sms-manager.history'));
+$actor->ownerRole = true;
+check(! $request->authorize() && in_array('super-admin', $routes->getByName('sms-manager.history')->middleware()), 'company owner cannot access recipient history');
+$actor->ownerRole = false;
+$request->setRouteResolver(fn () => $routes->getByName('sms-manager.test'));
 $actor->admin = true;
 check($request->authorize(), 'global admin');
 $host = new class implements Host
@@ -124,6 +130,7 @@ $fake = new class implements Gateway
 
     public function send(string $phone, string $text): array
     {
+        check(DB::table('sms_manager_messages')->whereNotNull('encrypted_recipient')->count() === count($this->sent) + 1, 'recipient stored before gateway attempt');
         $this->sent[] = $text;
         if ($this->fail) {
             throw new RuntimeException;
@@ -150,6 +157,7 @@ foreach ([1 => 22, 2 => 21, 3 => 23, 4 => 22, 5 => 22] as $id => $day) {
     }
 }
 check(count($q->history(1)) === 4 && ! $fake->sent, 'after-commit event and unique queue');
+check(DB::table('sms_manager_messages')->whereNotNull('encrypted_recipient')->count() === 0 && ! array_filter(array_column($q->history(1), 'recipient')), 'queued unsent rows contain no destination');
 unset($host->rows[4]);
 $q->tick();
 check(! $fake->sent, 'Lima schedule');
@@ -157,6 +165,10 @@ $clock('09:00');
 $q->tick();
 $q->tick();
 check(count($fake->sent) === 3 && str_contains($fake->sent[0], 'https://example.test/i/demo'), 'paid and wrong tenant suppressed');
+$stored = DB::table('sms_manager_messages')->whereNotNull('encrypted_recipient')->pluck('encrypted_recipient')->all();
+check(count($stored) === 3 && count(array_unique($stored)) === 3 && ! str_contains(implode(' ', $stored), '+12025550123'), 'destination snapshots encrypted at rest with randomized ciphertext');
+check(array_count_values(array_filter(array_column($q->history(1), 'recipient'))) === ['+12025550123' => 3] && ! property_exists($q->history(1)[0], 'encrypted_recipient'), 'admin history decrypts exact destination without returning ciphertext');
+check(DB::table('sms_manager_messages')->where('invoice_id', 4)->value('encrypted_recipient') === null, 'paid invoice stores no destination');
 $clock('10:00');
 $q->tick();
 $q->tick();
@@ -166,9 +178,10 @@ $q->tick();
 check($q->history(1)[0]->state === 'delivered', 'receipt without resend');
 $fake->fail = true;
 $q->test('+12025550123', 'one');
-$q->test('+12025550123', 'one');
+$q->test('+12025550124', 'one');
 $q->tick();
 check(count($fake->sent) === 7 && $q->history(1)[0]->state === 'failed', 'no retry after failure');
+check($q->history(1)[0]->recipient === '+12025550123', 'failed gateway attempt retains original recipient, duplicate does not overwrite');
 $fake->fail = false;
 config(['smsmanager.test_numbers' => []]);
 $q->test('+12025550124', 'two');
@@ -186,6 +199,13 @@ $q->issued(7, 6);
 $clock('10:00');
 $q->tick();
 check(count($fake->sent) === 8, 'automatic invoice sends remain blocked without pilot list');
+check(DB::table('sms_manager_messages')->where('invoice_id', 6)->whereNotNull('encrypted_recipient')->count() === 0, 'permission-blocked automatic invoice stores no recipient');
+$actor->admin = false;
+$actor->ownerRole = true;
+$settings = (new Controller)->read($request, $q);
+check(! array_key_exists('recipient', $settings) && ! array_key_exists('encrypted_recipient', $settings), 'company settings response contains no recipient');
+$actor->admin = true;
+$actor->ownerRole = false;
 foreach (array_keys(Invoice::templates()) as $template) {
     $q->test('+12025550124', 'template-'.$template, $template);
     check(str_starts_with(end($fake->sent), 'PRUEBA |') && str_contains(end($fake->sent), 'https://example.test/f/ejemplo') && !str_contains(end($fake->sent), '{cliente}'), 'safe example '.$template);
@@ -195,6 +215,11 @@ check(str_contains($host->rows[6]->text(true, 1), 'vencida') && str_contains($ho
 for ($i = 0; $i < 110; $i++) {
     DB::table('sms_manager_messages')->insert(['kind' => 'test', 'dedup' => 'fixture-'.$i, 'local_day' => '2026-12-22', 'scheduled_at' => 1]);
 }
+$corruptId = DB::table('sms_manager_messages')->insertGetId(['kind' => 'test', 'dedup' => 'corrupt-recipient', 'local_day' => '2026-12-22', 'scheduled_at' => 1, 'encrypted_recipient' => 'corrupt']);
+$invalidId = DB::table('sms_manager_messages')->insertGetId(['kind' => 'test', 'dedup' => 'invalid-recipient', 'local_day' => '2026-12-22', 'scheduled_at' => 1, 'encrypted_recipient' => app('encrypter')->encrypt('not-e164', false)]);
+$history = $q->history(1);
+check($history[0]->id == $invalidId && $history[0]->recipient === null && $history[1]->id == $corruptId && $history[1]->recipient === null && $history[2]->recipient === null, 'corrupt, invalid and historical row destinations return null');
+check(! property_exists($history[0], 'encrypted_recipient'), 'invalid ciphertext is never exposed');
 foreach ([25, 50, 100] as $size) {
     $first = $q->historyPage(1, $size);
     $second = $q->historyPage(2, $size);

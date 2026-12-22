@@ -19,6 +19,7 @@ function check(bool $value, string $name): void
 $app = new Application($root);
 Facade::setFacadeApplication($app);
 $app->instance('files', new Filesystem);
+$app->instance('encrypter', new \Illuminate\Encryption\Encrypter(random_bytes(32), 'AES-256-CBC'));
 $app->instance('config', new Repository(['view' => ['paths' => []], 'modules' => ['paths' => ['generator' => ['config' => ['path' => 'config'], 'lang' => ['path' => 'lang'], 'views' => ['path' => 'resources/views']]]]]));
 $app->instance('modules', new class
 {

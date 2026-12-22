@@ -3,6 +3,8 @@
 namespace Modules\SmsManager;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Encryption\DecryptException;
+use Illuminate\Contracts\Encryption\Encrypter;
 use Illuminate\Support\Facades\DB;
 use Throwable;
 
@@ -14,7 +16,7 @@ final class Queue
 
     private const ZONE = 'America/Lima';
 
-    public function __construct(private Host $host, private Gateway $gateway) {}
+    public function __construct(private Host $host, private Gateway $gateway, private Encrypter $cipher) {}
 
     public function settings(int $company): array
     {
@@ -114,12 +116,17 @@ final class Queue
         $this->deliver(DB::table(self::MESSAGES)->where('dedup', $dedup)->value('id'), $phone, $text, manualTest: true);
     }
 
-    private function deliver(int $id, string $phone, string $text, bool $manualTest = false): void
+    private function deliver(int $id, #[\SensitiveParameter] string $phone, string $text, bool $manualTest = false): void
     {
         $query = DB::table(self::MESSAGES)->where('id', $id);
         try {
             if (! preg_match('/^\+[1-9]\d{7,14}$/D', $phone) || (! $manualTest && ! in_array($phone, config('smsmanager.test_numbers', []), true))) {
                 throw new \DomainException;
+            }
+            // Snapshot the exact valid destination before any outbound attempt.
+            // If encryption or its database write fails, never call the gateway.
+            if (! $query->update(['encrypted_recipient' => $this->cipher->encrypt($phone, false)])) {
+                throw new \RuntimeException('Could not record SMS recipient');
             }
             $result = $this->gateway->send($phone, $text);
         } catch (Throwable) {
@@ -155,13 +162,34 @@ final class Queue
             throw new \DomainException('Invalid history page');
         }
         $rows = DB::table(self::MESSAGES)->orderByDesc('id')->offset(($page - 1) * $size)->limit($size + 1)
-            ->get(['id', 'company_id', 'invoice_id', 'kind', 'scheduled_at', 'state']);
+            ->get(['id', 'company_id', 'invoice_id', 'kind', 'scheduled_at', 'state', 'encrypted_recipient']);
+        $data = $rows->take($size)->values()->map(function (object $row): object {
+            $row->recipient = $this->decodeRecipient($row->encrypted_recipient);
+            unset($row->encrypted_recipient);
 
-        return ['data' => $rows->take($size)->values()->all(), 'page' => $page, 'per_page' => $size, 'has_more' => $rows->count() > $size];
+            return $row;
+        })->all();
+
+        return ['data' => $data, 'page' => $page, 'per_page' => $size, 'has_more' => $rows->count() > $size];
     }
 
     public function history(int $page): array
     {
-        return DB::table(self::MESSAGES)->orderByDesc('id')->forPage($page, 25)->get(['id', 'company_id', 'invoice_id', 'kind', 'scheduled_at', 'state'])->all();
+        return $this->historyPage($page, 25)['data'];
+    }
+
+    private function decodeRecipient(#[\SensitiveParameter] ?string $encrypted): ?string
+    {
+        if ($encrypted === null) {
+            return null;
+        }
+
+        try {
+            $phone = $this->cipher->decrypt($encrypted, false);
+        } catch (DecryptException) {
+            return null;
+        }
+
+        return is_string($phone) && preg_match('/^\+[1-9]\d{7,14}$/D', $phone) ? $phone : null;
     }
 }

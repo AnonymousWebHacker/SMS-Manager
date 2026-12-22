@@ -57,6 +57,8 @@ final class Controller
 
     public function test(Input $request, Queue $queue): array
     {
+        abort_unless($this->access($request)['admin'], 403);
+
         try {
             $queue->test($request->validated('phone'), $request->validated('key'), $request->validated('template'));
         } catch (\DomainException) {
@@ -68,6 +70,8 @@ final class Controller
 
     public function history(Input $request, Queue $queue): array
     {
+        abort_unless($this->access($request)['admin'], 403);
+
         return $queue->historyPage($request->integer('page', 1), $request->integer('per_page', 25));
     }
 }

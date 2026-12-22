@@ -72,8 +72,16 @@ respuesta incierta no dispara otro envío. Fallido incluye bloqueos preventivos
 y errores sin confirmación. No demuestra que el teléfono no haya enviado.
 Se consulta únicamente el ID devuelto por el conector durante 24 horas.
 Processed sigue pendiente. Solo Delivered acredita entrega. El historial
-muestra los ID de empresa y factura y la fecha programada, sin destinatario,
-cuerpo ni enlace. Desinstalar con reversión elimina los datos del módulo.
+global, reservado al superadministrador, muestra los ID de empresa y factura,
+fecha programada y destinatario exacto en formato E.164. El teléfono se cifra
+con la clave Laravel antes del intento de envío; no se guarda al encolar ni
+si se bloquea por elegibilidad, formato o autorización. Un error del gateway
+conserva el destinatario intentado; un envío duplicado no lo sobrescribe.
+Los registros previos a la migración o con cifrado inválido devuelven un
+destinatario desconocido (null). No se recupera ni adivina ningún número del
+historial anterior. El cuerpo y enlace no se almacenan; la API de empresa
+no expone destinatarios. Desinstalar con reversión elimina los datos del
+módulo.
 
 ## Verificación local
 
