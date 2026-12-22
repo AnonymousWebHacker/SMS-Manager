@@ -306,8 +306,18 @@ window.InvoiceShelf.booting((e, t, n) => {
 		id: "dashboard",
 		module: "sms-manager",
 		path: "dashboard",
-		component: r("auto"),
+		component: r("company"),
 		meta: { title: "SMS Manager" }
+	}), n.registerPage({
+		id: "admin-dashboard",
+		module: "sms-manager",
+		path: "manage",
+		component: r("admin"),
+		meta: {
+			title: "SMS Manager",
+			isSuperAdmin: !0,
+			usesAdminBootstrap: !0
+		}
 	}), n.registerCompanySettingsPage({
 		id: "sms-manager.company-settings",
 		path: "sms-manager",
@@ -325,6 +335,7 @@ window.InvoiceShelf.booting((e, t, n) => {
 		title: "SMS Manager",
 		icon: "ChatBubbleLeftRightIcon",
 		component: r("admin"),
+		visible: () => !1,
 		meta: {
 			requiresAuth: !0,
 			isSuperAdmin: !0,

@@ -53,6 +53,8 @@ final class SmsManagerServiceProvider extends ModuleServiceProvider
             'link' => '/admin/settings/sms-manager',
             'icon' => 'ChatBubbleLeftRightIcon',
             'group' => 'company-settings',
+            'admin_title' => 'SMS Manager',
+            'admin_link' => '/admin/administration/modules/sms-manager/manage',
             'ability' => 'sms-manager:manage-settings',
         ]);
         $this->loadRoutesFrom(module_path($this->name, 'routes/api.php'));

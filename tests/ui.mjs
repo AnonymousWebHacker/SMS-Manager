@@ -13,7 +13,7 @@ for (const k of [
   globalThis[k] = window[k];
 const vue = await import("vue");
 window.__invoiceshelf_vue = vue;
-let page, companyPage, adminPage,
+let page, globalPage, companyPage, adminPage,
   admin = false,
   saved, lastHistory, lastTest;
 const client = {
@@ -45,7 +45,7 @@ window.InvoiceShelf = {
     fn(null, null, {
       client,
       registerPage(p) {
-        page = p;
+        if (p.id === "admin-dashboard") globalPage = p; else page = p;
       },
       registerCompanySettingsPage(p) { companyPage = p; },
       registerAdminSettingsPage(p) { adminPage = p; },
@@ -57,13 +57,15 @@ await import(
     readFileSync("dist/init.js").toString("base64")
 );
 assert.equal(page.module, "sms-manager");
+assert.equal(globalPage.path, "manage");
+assert.equal(globalPage.meta.isSuperAdmin, true);
 assert.equal(companyPage.path, "sms-manager");
 assert.equal(companyPage.title, "Notificaciones por SMS");
 assert.equal(adminPage.title, "SMS Manager");
 assert.equal(adminPage.path, "sms-manager");
 assert.equal(adminPage.meta.isSuperAdmin, true);
 assert.equal(companyPage.visible(), false);
-for (const [selected, isAdmin, expectedAdmin] of [[page, false, false], [page, true, true], [companyPage, true, false], [adminPage, true, true], [adminPage, false, false]]) {
+for (const [selected, isAdmin, expectedAdmin] of [[page, false, false], [page, true, false], [companyPage, true, false], [globalPage, true, true], [globalPage, false, false], [adminPage, true, true], [adminPage, false, false]]) {
   admin = isAdmin;
   const el = document.createElement("div");
   document.body.appendChild(el);
@@ -80,7 +82,7 @@ for (const [selected, isAdmin, expectedAdmin] of [[page, false, false], [page, t
   });
   app.mount(el);
   await new Promise((resolve) => setTimeout(resolve, 10));
-  if (selected === adminPage && !admin) {
+  if ((selected === adminPage || selected === globalPage) && !admin) {
     assert.ok(el.textContent.includes("Acceso denegado."));
     assert.ok(!el.querySelector("form"));
     app.unmount();
