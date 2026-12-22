@@ -13,7 +13,7 @@ for (const k of [
   globalThis[k] = window[k];
 const vue = await import("vue");
 window.__invoiceshelf_vue = vue;
-let page,
+let page, companyPage, adminPage,
   admin = false,
   saved, lastHistory, lastTest;
 const client = {
@@ -47,6 +47,8 @@ window.InvoiceShelf = {
       registerPage(p) {
         page = p;
       },
+      registerCompanySettingsPage(p) { companyPage = p; },
+      registerAdminSettingsPage(p) { adminPage = p; },
     });
   },
 };
@@ -55,10 +57,15 @@ await import(
     readFileSync("dist/init.js").toString("base64")
 );
 assert.equal(page.module, "sms-manager");
-for (admin of [false, true]) {
+assert.equal(companyPage.path, "sms-manager");
+assert.equal(adminPage.path, "sms-manager");
+assert.equal(adminPage.meta.isSuperAdmin, true);
+assert.equal(companyPage.visible(), false);
+for (const [selected, isAdmin, expectedAdmin] of [[page, false, false], [page, true, true], [companyPage, true, false], [adminPage, true, true], [adminPage, false, false]]) {
+  admin = isAdmin;
   const el = document.createElement("div");
   document.body.appendChild(el);
-  const app = vue.createApp(page.component);
+  const app = vue.createApp(selected.component);
   app.component("BasePage", {
     render() {
       return this.$slots.default();
@@ -71,9 +78,15 @@ for (admin of [false, true]) {
   });
   app.mount(el);
   await new Promise((resolve) => setTimeout(resolve, 10));
-  assert.equal(el.textContent.includes("Historial de SMS"), admin);
-  assert.equal(el.textContent.includes("Guardar cambios"), !admin);
-  if (!admin) {
+  if (selected === adminPage && !admin) {
+    assert.ok(el.textContent.includes("Acceso denegado."));
+    assert.ok(!el.querySelector("form"));
+    app.unmount();
+    continue;
+  }
+  assert.equal(el.textContent.includes("Historial de SMS"), expectedAdmin);
+  assert.equal(el.textContent.includes("Guardar cambios"), !expectedAdmin);
+  if (!expectedAdmin) {
     el.querySelector("form").dispatchEvent(new window.Event("submit"));
     await vue.nextTick();
     assert.deepEqual(saved.days, [-1, 0, 2]);

@@ -1,6 +1,6 @@
 <script setup>
 import { ref, onMounted, reactive } from "vue";
-const { client } = defineProps({ client: { type: Object, required: true } });
+const { client, scope } = defineProps({ client: { type: Object, required: true }, scope: { type: String, default: "auto" } });
 const url = "/api/v1/sms-manager/";
 const view = ref(""),
   busy = ref(false),
@@ -57,7 +57,12 @@ function openTab(next) {
 }
 onMounted(() =>
   run(async () => {
-    if ((await client.get(url + "access")).data.admin) {
+    const access = scope === "company" ? { admin: false } : (await client.get(url + "access")).data;
+    if (scope === "admin" && !access.admin) {
+      notice.value = "Acceso denegado.";
+      return;
+    }
+    if (access.admin) {
       await refresh();
       view.value = "admin";
     } else {
@@ -119,7 +124,7 @@ function test(template) {
   <BasePage>
     <BasePageHeader title="SMS Manager" />
     <div class="sms-shell" :aria-busy="busy">
-      <p v-if="notice" role="status">{{ notice }}</p>
+      <p v-if="notice" class="notice" role="status">{{ notice }}</p>
       <p v-if="!view && busy">Cargando…</p>
       <form v-if="view === 'owner'" @submit.prevent="save">
         <section>
@@ -178,7 +183,7 @@ function test(template) {
         <section>
           <div class="bar">
             <h2>SMS Gateway para Android</h2>
-            <strong :class="{ ok: gateway.connected }">{{
+            <strong class="gateway-status" :class="{ ok: gateway.connected, warning: gateway.status === 'stale' || gateway.status === 'unknown' }">{{
               gateway.connected ? "Actividad reciente" : !gateway.linked ? "Desvinculado" : gateway.status === "stale" ? "Sin actividad reciente" : "Conexión sin verificar"
             }}</strong>
           </div>
@@ -244,10 +249,12 @@ function test(template) {
             <h2>Plantillas globales</h2>
             <p>Se usan para todas las empresas. Los envíos de prueba usan datos ficticios y el número destinatario indicado arriba.</p>
           </div>
+          <div class="template-grid">
           <div class="template-card" v-for="(template, key) in gateway.templates" :key="key">
             <h3>{{ template.label }}</h3>
             <p>{{ template.text }}</p>
             <button class="secondary" type="button" :disabled="busy || !gateway.linked || !/^\+[1-9][0-9]{7,14}$/.test(phone)" @click="test(key)">Enviar prueba</button>
+          </div>
           </div>
         </section>
         </template>
@@ -284,7 +291,7 @@ function test(template) {
                   <td>{{ row.invoice_id ?? "—" }}</td>
                   <td>{{ types[row.kind] }}</td>
                   <td>{{ date.format(row.scheduled_at * 1000) }}</td>
-                  <td>{{ states[row.state] }}</td>
+                  <td><span class="history-status" :class="row.state">{{ states[row.state] ?? row.state }}</span></td>
                 </tr>
               </tbody>
             </table>
@@ -314,7 +321,7 @@ function test(template) {
 </template>
 <style scoped>
 .sms-shell {
-  max-width: 60rem;
+  max-width: 72rem;
   color: var(--color-body);
   font-size: 0.9rem;
 }
@@ -350,9 +357,26 @@ input:not([type="checkbox"]),
 select {
   width: 100%;
   min-width: 0;
-  padding: 0.6rem;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 1px solid var(--color-control-border);
   border-radius: 0.5rem;
   background: var(--color-surface);
+  color: var(--color-heading);
+  color-scheme: inherit;
+}
+input::placeholder {
+  color: var(--color-muted);
+  opacity: 1;
+}
+input[type="checkbox"] {
+  accent-color: var(--color-btn-primary);
+  width: 1.1rem;
+  height: 1.1rem;
+}
+input:focus-visible, select:focus-visible, button:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 2px;
 }
 .check,
 .bar {
@@ -368,7 +392,9 @@ select {
 button {
   justify-self: start;
   background: var(--color-btn-primary);
-  color: var(--color-primary-50);
+  color: var(--color-on-primary, #fff);
+  min-height: 2.75rem;
+  border: 1px solid transparent;
   font-weight: 600;
   border-radius: 0.55rem;
   padding: 0.65rem 1rem;
@@ -377,10 +403,16 @@ button {
 .secondary {
   background: var(--color-surface-secondary);
   color: var(--color-heading);
+  border-color: var(--color-control-border);
 }
+button:not(:disabled):not(.secondary):hover { background: var(--color-btn-primary-hover); }
+button.secondary:not(:disabled):hover { background: var(--color-hover-strong); }
 button:disabled {
-  opacity: 0.55;
-  cursor: wait;
+  background: var(--color-surface-muted);
+  color: var(--color-body);
+  border-color: var(--color-line-strong);
+  cursor: not-allowed;
+  opacity: 1;
 }
 .sms-tabs {
   display: flex;
@@ -394,9 +426,18 @@ button:disabled {
   border-radius: 0;
   border-bottom: 2px solid transparent;
 }
+.sms-tabs button:not(:disabled):not(.secondary):hover {
+  background: var(--color-hover);
+  color: var(--color-heading);
+}
 .sms-tabs button.active {
   color: var(--color-heading);
   border-bottom-color: var(--color-btn-primary);
+}
+.template-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
 }
 .template-card {
   display: grid;
@@ -406,7 +447,8 @@ button:disabled {
   padding: 1rem;
 }
 .template-card h3 { font-weight: 600; color: var(--color-heading); }
-.template-card p { overflow-wrap: anywhere; white-space: pre-wrap; }
+.template-card p { overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.55; }
+@media(max-width: 700px) { .template-grid { grid-template-columns: 1fr; } }
 .scroll {
   overflow: auto;
   min-width: 0;
@@ -421,10 +463,43 @@ td {
   padding: 0.8rem;
   border-bottom: 1px solid var(--color-line-default);
 }
-strong {
-  color: var(--color-status-red);
+.notice {
+  padding: .85rem 1rem;
+  border: 1px solid var(--color-line-strong);
+  background: var(--color-surface-secondary);
+  color: var(--color-heading);
+  border-radius: .55rem;
+  margin-bottom: 1rem;
 }
-.ok {
+.gateway-status, .history-status {
+  display: inline-block;
+  padding: .25rem .65rem;
+  border-radius: 99rem;
+  background: var(--color-status-gray-bg);
+  color: var(--color-status-gray);
+  font-weight: 600;
+}
+.gateway-status.ok, .history-status.delivered {
   color: var(--color-status-green);
+  background: var(--color-status-green-bg);
 }
+.gateway-status.warning, .history-status.pending {
+  color: var(--color-status-yellow);
+  background: var(--color-status-yellow-bg);
+}
+.history-status.sent {
+  color: var(--color-status-blue);
+  background: var(--color-status-blue-bg);
+}
+.history-status.failed {
+  color: var(--color-status-red);
+  background: var(--color-status-red-bg);
+}
+@media(max-width: 520px) {
+  .sms-tabs { gap: .15rem; }
+  .sms-tabs button { padding: .65rem .7rem; }
+  .bar > label { flex: 1 1 100%; }
+  .bar > button { flex: 0 1 auto; }
+}
+
 </style>

@@ -26,6 +26,13 @@ $actor = new class
 
     public bool $owner = true;
 
+    public bool $permitted = false;
+
+    public function can($ability)
+    {
+        return $this->permitted && $ability === "sms-manager:manage-settings";
+    }
+
     public function isOwner()
     {
         return $this->owner;
@@ -56,6 +63,12 @@ check(! $request->authorize(), 'wrong scope');
 $request->headers->set('company', '7');
 $actor->owner = false;
 check(! $request->authorize(), 'member denied');
+$actor->permitted = true;
+check($request->authorize(), 'delegated settings ability');
+$request->headers->set('company', '8');
+check(! $request->authorize(), 'delegated actor cannot cross company');
+$request->headers->set('company', '7');
+$actor->permitted = false;
 $request->setRouteResolver(fn () => $routes->getByName('sms-manager.test'));
 check(! $request->authorize(), 'admin required');
 $actor->admin = true;
