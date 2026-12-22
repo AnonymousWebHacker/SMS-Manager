@@ -1,5 +1,5 @@
 {
-    "name": "saldar/module-sms-manager",
+    "name": "invoiceshelf/module-sms-manager",
     "description": "Saldar invoice SMS and due reminders",
     "license": "AGPL-3.0-only",
     "require": {

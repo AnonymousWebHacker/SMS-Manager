@@ -1,5 +1,4 @@
 /vendor/
-/node_modules/
 /.phpunit.cache/
 /coverage/
 /*.zip
@@ -8,3 +7,12 @@
 /release-manifest.sig
 
 /bundle/
+/node_modules
+
+.env
+.env.*
+*.log
+*.pem
+*.key
+*.sqlite
+*.cache
