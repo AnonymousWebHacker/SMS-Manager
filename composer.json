@@ -1,0 +1,16 @@
+{
+    "name": "saldar/module-sms-manager",
+    "description": "Saldar invoice SMS and due reminders",
+    "license": "AGPL-3.0-only",
+    "require": {
+        "php": "^8.4",
+        "ext-json": "*",
+        "ext-mbstring": "*",
+        "invoiceshelf/modules": "^3.7"
+    },
+    "autoload": {
+        "psr-4": {
+            "Modules\\SmsManager\\": "app/"
+        }
+    }
+}

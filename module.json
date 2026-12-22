@@ -1,0 +1,38 @@
+{
+    "name": "SmsManager",
+    "alias": "smsmanager",
+    "description": "Saldar invoice SMS and due reminders",
+    "keywords": [
+        "example",
+        "reference"
+    ],
+    "priority": 0,
+    "providers": [
+        "Modules\\SmsManager\\Providers\\SmsManagerServiceProvider"
+    ],
+    "aliases": {},
+    "files": [],
+    "requires": {},
+    "schema_version": 2,
+    "slug": "sms-manager",
+    "version": "0.1.0",
+    "license": "AGPL-3.0-only",
+    "compatibility": {
+        "invoiceshelf": ">=3.0.0-alpha.12 <4.0.0",
+        "module_api": "^1.6.0",
+        "php": "^8.4.0",
+        "extensions": [
+            "ext-json",
+            "ext-mbstring"
+        ]
+    },
+    "module_dependencies": {},
+    "migration_policy": "reversible",
+    "uninstall": {
+        "data_cleanup": "Modules\\SmsManager\\Lifecycle\\DataCleanup"
+    },
+    "dependency_policy": "host-provided-only",
+    "assets": [
+        "dist/init.js"
+    ]
+}
