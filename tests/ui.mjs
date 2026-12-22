@@ -58,6 +58,8 @@ await import(
 );
 assert.equal(page.module, "sms-manager");
 assert.equal(companyPage.path, "sms-manager");
+assert.equal(companyPage.title, "Notificaciones por SMS");
+assert.equal(adminPage.title, "SMS Manager");
 assert.equal(adminPage.path, "sms-manager");
 assert.equal(adminPage.meta.isSuperAdmin, true);
 assert.equal(companyPage.visible(), false);

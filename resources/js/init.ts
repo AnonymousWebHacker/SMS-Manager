@@ -14,12 +14,12 @@ window.InvoiceShelf.booting((_app, _router, extensions) => {
   extensions.registerCompanySettingsPage({
     id: "sms-manager.company-settings",
     path: "sms-manager",
-    title: "SMS Manager",
+    title: "Notificaciones por SMS",
     icon: "ChatBubbleLeftRightIcon",
     component: component("company"),
     // The host bootstrap supplies the role- and permission-filtered link.
     visible: () => false,
-    meta: { requiresAuth: true, title: "SMS Manager" },
+    meta: { requiresAuth: true, title: "Notificaciones por SMS" },
   });
   extensions.registerAdminSettingsPage({
     id: "sms-manager.admin-settings",

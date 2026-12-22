@@ -49,7 +49,7 @@ final class SmsManagerServiceProvider extends ModuleServiceProvider
         });
         Registry::registerAbility('sms-manager', ['ability' => 'manage-settings', 'name' => 'SMS Manager']);
         Registry::registerMenu('sms-manager', [
-            'title' => 'SMS Manager',
+            'title' => 'Notificaciones por SMS',
             'link' => '/admin/settings/sms-manager',
             'icon' => 'ChatBubbleLeftRightIcon',
             'group' => 'company-settings',

@@ -122,7 +122,7 @@ function test(template) {
 </script>
 <template>
   <BasePage>
-    <BasePageHeader title="SMS Manager" />
+    <BasePageHeader :title="scope === 'company' || view === 'owner' ? 'Notificaciones por SMS' : 'SMS Manager'" />
     <div class="sms-shell" :aria-busy="busy">
       <p v-if="notice" class="notice" role="status">{{ notice }}</p>
       <p v-if="!view && busy">Cargando…</p>
