@@ -46,7 +46,7 @@ var C = (e, t) => {
 				try {
 					await e();
 				} catch (e) {
-					H.value = e.response?.status === 403 ? "Acceso denegado o número sin autorización." : "No se completó la operación. Revisa los datos y la conexión.";
+					H.value = e.response?.status === 403 ? "Acceso denegado." : "No se completó la operación. Revisa los datos y la conexión.";
 				} finally {
 					C.value = !1;
 				}
@@ -157,7 +157,7 @@ var C = (e, t) => {
 					}, " Desvincular ", 8, M)]), i("form", {
 						class: "bar",
 						onSubmit: S(pe, ["prevent"])
-					}, [i("label", null, [l[31] ||= a("Número de prueba autorizado", -1), x(i("input", {
+					}, [i("label", null, [l[31] ||= a("Número destinatario de prueba", -1), x(i("input", {
 						type: "tel",
 						"onUpdate:modelValue": l[12] ||= (e) => G.value = e,
 						required: "",
@@ -227,7 +227,7 @@ var C = (e, t) => {
 			});
 		};
 	}
-}, [["__scopeId", "data-v-aa74ee74"]]);
+}, [["__scopeId", "data-v-e9aeb41c"]]);
 //#endregion
 //#region resources/js/init.ts
 window.InvoiceShelf.booting((e, t, n) => {

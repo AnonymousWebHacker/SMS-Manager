@@ -33,7 +33,7 @@ async function run(action) {
   } catch (error) {
     notice.value =
       error.response?.status === 403
-        ? "Acceso denegado o número sin autorización."
+        ? "Acceso denegado."
         : "No se completó la operación. Revisa los datos y la conexión.";
   } finally {
     busy.value = false;
@@ -218,7 +218,7 @@ function test() {
             </div>
             <form class="bar" @submit.prevent="test">
               <label
-                >Número de prueba autorizado<input
+                >Número destinatario de prueba<input
                   type="tel"
                   v-model="phone"
                   required

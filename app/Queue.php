@@ -102,7 +102,7 @@ final class Queue
 
     public function test(string $phone, string $key): void
     {
-        if (! in_array($phone, config('smsmanager.test_numbers', []), true)) {
+        if (! preg_match('/^\+[1-9]\d{7,14}$/D', $phone)) {
             throw new \DomainException;
         }
         $now = CarbonImmutable::now(self::ZONE);
@@ -110,14 +110,14 @@ final class Queue
         if (! DB::table(self::MESSAGES)->insertOrIgnore(['kind' => 'test', 'dedup' => $dedup, 'local_day' => $now->toDateString(), 'scheduled_at' => $now->timestamp, 'claimed_at' => $now->timestamp])) {
             return;
         }
-        $this->deliver(DB::table(self::MESSAGES)->where('dedup', $dedup)->value('id'), $phone, 'Saldar | SMS de prueba.');
+        $this->deliver(DB::table(self::MESSAGES)->where('dedup', $dedup)->value('id'), $phone, 'Saldar | SMS de prueba.', manualTest: true);
     }
 
-    private function deliver(int $id, string $phone, string $text): void
+    private function deliver(int $id, string $phone, string $text, bool $manualTest = false): void
     {
         $query = DB::table(self::MESSAGES)->where('id', $id);
         try {
-            if (! preg_match('/^\+[1-9]\d{7,14}$/D', $phone) || ! in_array($phone, config('smsmanager.test_numbers', []), true)) {
+            if (! preg_match('/^\+[1-9]\d{7,14}$/D', $phone) || (! $manualTest && ! in_array($phone, config('smsmanager.test_numbers', []), true))) {
                 throw new \DomainException;
             }
             $result = $this->gateway->send($phone, $text);

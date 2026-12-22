@@ -22,7 +22,7 @@ Convierte el saldo en unidades menores usando la precisión de la moneda.
 
 ## Consentimiento del piloto
 
-La lista del servidor limita todos los envíos. Para avisos de factura y
+La lista del servidor limita los envíos automáticos de facturas. Para avisos de factura y
 recordatorios se requiere además consentimiento explícito registrado por un
 operador desde la consola del servidor. El comando de alta solicita el teléfono
 oculto y confirmación. Nunca pasar el número como argumento. Usar solo
@@ -61,9 +61,7 @@ Desvincular elimina el secreto local. La revocación remota requiere permisos
 que no se solicitan. El estado conectado es una estimación por actividad
 del dispositivo activo en los cinco minutos anteriores.
 
-El servidor admite exclusivamente números de prueba autorizados, en
-`SMS_MANAGER_TEST_NUMBERS`, separados por comas, vacía por defecto.
-Aplica tanto a pruebas como a automatización. Actualizar la caché de
+El superadministrador puede enviar una prueba manual a un número válido E.164 con autorización del destinatario. Para automatización, la lista `SMS_MANAGER_TEST_NUMBERS`, separada por comas, sigue vacía por defecto. Actualizar la caché de
 configuración al cambiarla. Usar únicamente datos ficticios. La plantilla
 es fija. El SMS contiene datos de la factura que pasan por SMSGate.
 

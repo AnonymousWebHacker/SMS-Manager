@@ -143,11 +143,23 @@ $q->test('+12025550123', 'one');
 $q->test('+12025550123', 'one');
 $q->tick();
 check(count($fake->sent) === 7 && $q->history(1)[0]->state === 'failed', 'no retry after failure');
+$fake->fail = false;
+config(['smsmanager.test_numbers' => []]);
+$q->test('+12025550124', 'two');
+$q->test('+12025550124', 'two');
+check(count($fake->sent) === 8 && $q->history(1)[0]->state === 'pending', 'manual admin test accepts a valid number without pilot list and deduplicates');
 try {
-    $q->test('+12025550124', 'two');
+    $q->test('invalid', 'three');
     throw new Exception('not denied');
 } catch (DomainException) {
 }
+check(count($fake->sent) === 8, 'invalid manual test blocked');
+$host->rows[6] = new Invoice(7, 6, 'Ada', 'Demo', 'PEN 1.00', '2026-12-22', '+12025550124', 'https://example.test/i/demo');
+$clock('08:00');
+$q->issued(7, 6);
+$clock('10:00');
+$q->tick();
+check(count($fake->sent) === 8, 'automatic invoice sends remain blocked without pilot list');
 foreach (array_reverse($migrations) as $migration) {
     $migration->down();
 }
