@@ -78,8 +78,13 @@ con la clave Laravel antes del intento de envío; no se guarda al encolar ni
 si se bloquea por elegibilidad, formato o autorización. Un error del gateway
 conserva el destinatario intentado; un envío duplicado no lo sobrescribe.
 Los registros previos a la migración o con cifrado inválido devuelven un
-destinatario desconocido (null). No se recupera ni adivina ningún número del
-historial anterior. El cuerpo y enlace no se almacenan; la API de empresa
+destinatario desconocido (null). Para un rescate puntual después de migrar,
+`php artisan sms-manager:backfill-recipients` inspecciona como máximo los 25
+últimos mensajes salientes ya rastreados. Consulta exclusivamente el ID remoto
+exacto si coincide con el vínculo vigente y solo cifra un destinatario E.164
+único verificado (no cifrado/hasheado en SMSGate); no vuelve a enviar SMS, no
+consulta bandejas ni imprime destinatarios. Si falta una evidencia, conserva null.
+No se ejecuta automáticamente. El cuerpo y enlace no se almacenan; la API de empresa
 no expone destinatarios. Desinstalar con reversión elimina los datos del
 módulo.
 
@@ -96,6 +101,7 @@ php tests/run.php
 php tests/gateway.php
 php tests/consent.php
 php tests/reader.php
+php tests/backfill.php
 ../InvoiceShelf/vendor/bin/pint --test app config database routes tests
 ../InvoiceShelf/vendor/bin/invoiceshelf-module validate-package .
 ```

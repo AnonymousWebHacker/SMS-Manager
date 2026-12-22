@@ -126,6 +126,35 @@ final class SmsGate implements Gateway
         return ['binding' => $s['binding'], 'id' => $result['id'], 'state' => $this->state($result)];
     }
 
+    /**
+     * Recover a destination only from an exact, outbound, previously tracked ID
+     * tied to the current gateway account/device. Never list remote messages.
+     */
+    public function historicalRecipient(string $binding, string $id): ?string
+    {
+        if ($id === '' || $binding === '') {
+            return null;
+        }
+        $s = $this->session();
+        if ($binding !== $s['binding']) {
+            return null;
+        }
+        $result = $this->call('GET', 'messages/'.rawurlencode($id), $this->bearer($s['access']));
+        if (($result['id'] ?? null) !== $id
+            || ($result['isHashed'] ?? null) !== false
+            || ($result['isEncrypted'] ?? null) !== false
+            || (isset($result['deviceId']) && $result['deviceId'] !== $s['device'])) {
+            return null;
+        }
+        $recipients = $result['recipients'] ?? null;
+        if (! is_array($recipients) || ! array_is_list($recipients) || count($recipients) !== 1) {
+            return null;
+        }
+        $phone = $recipients[0]['phoneNumber'] ?? null;
+
+        return is_string($phone) && preg_match('/^\+[1-9]\d{7,14}$/D', $phone) ? $phone : null;
+    }
+
     public function receipt(string $binding, string $id): string
     {
         $s = $this->session();
