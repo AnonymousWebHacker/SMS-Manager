@@ -15,7 +15,8 @@ const vue = await import("vue");
 window.__invoiceshelf_vue = vue;
 let page, globalPage, companyPage, adminPage,
   admin = false,
-  saved, lastHistory, lastTest;
+  saved, savedRetention, savedTemplate, lastHistory, lastTest;
+const templateFixture = () => ({ invoice: { label: "Factura creada", text: "Hola, {cliente}. {enlace}" }, overdue: { label: "Factura atrasada", text: "Factura vencida. {enlace}" } });
 const client = {
   async get(path) {
     if (path.endsWith("access")) return { data: { admin } };
@@ -29,13 +30,21 @@ const client = {
         },
       };
     if (path.endsWith("gateway"))
-      return { data: { linked: true, connected: true, templates: { invoice: { label: "Factura creada", text: "Hola, {cliente}" }, overdue: { label: "Factura atrasada", text: "Factura vencida" } } } };
+      return { data: { linked: true, connected: true, templates: templateFixture() } };
+    if (path.endsWith("retention")) return { data: { max_messages: 500, max_days: null } };
     lastHistory = path;
     const params = new URL("https://example.test" + path).searchParams;
-    return { data: { data: [{id: 1, company_id: 5, invoice_id: 7, kind: "invoice", state: "delivered", scheduled_at: 1797973000}], page: Number(params.get("page")), per_page: Number(params.get("per_page")), has_more: true } };
+    return { data: { data: [{id: 1, company_id: 5, invoice_id: 7, kind: "invoice", state: "delivered", scheduled_at: 1797973000, recipient: "+12025550123"}, {id: 2, kind: "test", state: "sent", scheduled_at: 1797970000, recipient: null}], page: Number(params.get("page")), per_page: Number(params.get("per_page")), has_more: true } };
   },
   async post(path, data) { lastTest = data; return { data: [] }; },
   async put(path, data) {
+    if (path.endsWith("retention")) { savedRetention = data; return { data }; }
+    if (path.includes("templates/")) {
+      savedTemplate = data;
+      const templates = templateFixture();
+      templates[path.split("/").at(-1)].text = data.text;
+      return { data: { templates } };
+    }
     saved = data;
     return { data };
   },
@@ -114,15 +123,41 @@ for (const [selected, isAdmin, expectedAdmin] of [[page, false, false], [page, t
     phone.value = "+12025550123";
     phone.dispatchEvent(new window.Event("input"));
     await vue.nextTick();
-    el.querySelector(".template-card button").click();
+    const templateCard = el.querySelector(".template-card");
+    const templateInput = templateCard.querySelector("textarea");
+    const [saveTemplate, testTemplate] = templateCard.querySelectorAll("button");
+    templateInput.value = "Factura actualizada: {cliente}, pagar {enlace}";
+    templateInput.dispatchEvent(new window.Event("input"));
+    await vue.nextTick();
+    assert.equal(testTemplate.disabled, true);
+    assert.equal(saveTemplate.disabled, false);
+    saveTemplate.click();
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(savedTemplate.text, templateInput.value);
+    assert.equal(testTemplate.disabled, false);
+    testTemplate.click();
     await new Promise((resolve) => setTimeout(resolve, 10));
     assert.equal(lastTest.template, "invoice");
     assert.equal(lastTest.phone, "+12025550123");
+    const retentionForm = el.querySelector(".retention-form");
+    const [maxMessages, maxDays] = retentionForm.querySelectorAll("select");
+    maxMessages.value = "1000";
+    maxMessages.dispatchEvent(new window.Event("change"));
+    maxDays.value = "30";
+    maxDays.dispatchEvent(new window.Event("change"));
+    await vue.nextTick();
+    retentionForm.dispatchEvent(new window.Event("submit"));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(savedRetention.max_messages, 1000);
+    assert.equal(savedRetention.max_days, 30);
     el.querySelector(".sms-tabs button:nth-child(2)").click();
     await new Promise((resolve) => setTimeout(resolve, 10));
     assert.ok(el.querySelector("table"));
     assert.equal(el.querySelector(".history-status.delivered").textContent.trim(), "Entregado");
-    assert.ok(el.textContent.includes("Mostrando 1–1"));
+    assert.ok(el.textContent.includes("Mostrando 1–2"));
+    assert.equal(el.querySelector(".recipient-number").textContent.trim(), "+12025550123");
+    assert.ok(el.textContent.includes("No registrado"));
+    assert.ok(el.querySelector(".page-size .select-wrap"));
     assert.ok(!el.textContent.includes("Plantillas globales"));
     assert.match(lastHistory, /page=1&per_page=25/);
     const size = el.querySelector("select");

@@ -12,6 +12,8 @@ const view = ref(""),
   history = ref([]),
   phone = ref("");
 const gateway = ref({}),
+  templateDrafts = reactive({}),
+  retention = ref({ max_messages: 500, max_days: null }),
   form = ref({ days: [] }),
   link = reactive({ username: "", password: "", device: "", sim: 1 });
 const days = reactive({ before: "", after: "", today: false });
@@ -51,8 +53,39 @@ async function load(n) {
   hasMore.value = response.data.has_more;
   page.value = response.data.page;
 }
+function setGateway(data) {
+  for (const [key, template] of Object.entries(data.templates ?? {})) {
+    const previous = gateway.value.templates?.[key]?.text;
+    if (!(key in templateDrafts) || templateDrafts[key] === previous) templateDrafts[key] = template.text;
+  }
+  gateway.value = data;
+}
 async function refresh() {
-  gateway.value = (await client.get(url + "gateway")).data;
+  setGateway((await client.get(url + "gateway")).data);
+}
+function templateDirty(key) {
+  return templateDrafts[key] !== gateway.value.templates?.[key]?.text;
+}
+function templateValid(key) {
+  const text = templateDrafts[key] ?? "";
+  return text.trim().length > 0 && text.length <= 600 && text.includes("{enlace}");
+}
+function saveTemplate(key) {
+  run(async () => {
+    const { data } = await client.put(url + "templates/" + key, { text: templateDrafts[key] });
+    gateway.value = { ...gateway.value, templates: data.templates };
+    templateDrafts[key] = data.templates[key].text;
+    notice.value = "Plantilla guardada.";
+  });
+}
+async function loadRetention() {
+  retention.value = (await client.get(url + "retention")).data;
+}
+function saveRetention() {
+  run(async () => {
+    retention.value = (await client.put(url + "retention", { ...retention.value })).data;
+    notice.value = "Política de historial guardada.";
+  });
 }
 function openTab(next) {
   tab.value = next;
@@ -66,7 +99,7 @@ onMounted(() =>
       return;
     }
     if (access.admin) {
-      await refresh();
+      await Promise.all([refresh(), loadRetention()]);
       view.value = "admin";
     } else {
       form.value = (await client.get(url + "settings")).data;
@@ -103,14 +136,14 @@ function save() {
 function connect() {
   run(async () => {
     try {
-      gateway.value = (await client.post(url + "gateway", { ...link })).data;
+      setGateway((await client.post(url + "gateway", { ...link })).data);
     } finally {
       link.password = "";
     }
   });
 }
 async function disconnect() {
-  gateway.value = (await client.delete(url + "gateway")).data;
+  setGateway((await client.delete(url + "gateway")).data);
 }
 function test(template) {
   run(async () => {
@@ -148,8 +181,8 @@ function test(template) {
             <p class="hint">Hora local de Perú.</p>
           </div>
           <div class="columns">
-            <label>Facturas nuevas<input required type="time" v-model="form.invoice_time" /></label>
-            <label>Recordatorios de pago<input required type="time" v-model="form.reminder_time" /></label>
+            <label>Facturas nuevas <span class="time-field"><input required type="time" title="Cambiar hora de facturas nuevas" v-model="form.invoice_time" /></span></label>
+            <label>Recordatorios de pago <span class="time-field"><input required type="time" title="Cambiar hora de recordatorios" v-model="form.reminder_time" /></span></label>
           </div>
         </section>
         <section class="settings-card">
@@ -189,11 +222,17 @@ function test(template) {
         </nav>
         <template v-if="tab === 'settings'">
         <section>
-          <div class="bar">
+          <div class="gateway-header">
             <div class="heading-group"><h2>Dispositivo de envío</h2><p class="hint">SMS Gateway para Android</p></div>
-            <strong class="gateway-status" :class="{ ok: gateway.connected, warning: gateway.status === 'stale' || gateway.status === 'unknown' }">{{
-              gateway.connected ? "Actividad reciente" : !gateway.linked ? "Desvinculado" : gateway.status === "stale" ? "Sin actividad reciente" : "Conexión sin verificar"
-            }}</strong>
+            <div class="gateway-actions">
+              <strong class="gateway-status" :class="{ ok: gateway.connected, warning: gateway.status === 'stale' || gateway.status === 'unknown' }">{{
+                gateway.connected ? "Actividad reciente" : !gateway.linked ? "Desvinculado" : gateway.status === "stale" ? "Sin actividad reciente" : "Conexión sin verificar"
+              }}</strong>
+              <template v-if="gateway.linked">
+                <button class="secondary compact" :disabled="busy" @click="run(refresh)">Actualizar</button>
+                <button class="text-danger compact" :disabled="busy" @click="run(disconnect)">Desvincular</button>
+              </template>
+            </div>
           </div>
           <form v-if="!gateway.linked" @submit.prevent="connect">
             <div class="columns">
@@ -227,14 +266,9 @@ function test(template) {
             <button :disabled="busy">Vincular celular</button>
           </form>
           <template v-else>
-            <div class="gateway-actions">
-              <button class="secondary compact" :disabled="busy" @click="run(refresh)">Actualizar estado</button>
-              <button class="text-danger compact" :disabled="busy" @click="run(disconnect)">Desvincular</button>
-            </div>
-            <div class="section-divider"></div>
             <form class="test-form" @submit.prevent="test()">
               <label
-                >Número destinatario de prueba<input
+                >Destinatario de prueba<input
                   type="tel"
                   v-model="phone"
                   required
@@ -248,15 +282,41 @@ function test(template) {
         <section>
           <div>
             <h2>Plantillas globales</h2>
-            <p class="hint">Mensajes fijos de Saldar para todas las empresas. Prueba cada plantilla con el número indicado arriba y datos ficticios.</p>
+            <p class="hint">Edita los mensajes de todas las empresas y prueba la versión guardada con datos ficticios. Conserva <code>{enlace}</code> para que el cliente pueda pagar.</p>
+            <div class="variables"><span>Variables:</span> <code>{cliente}</code><code>{empresa}</code><code>{monto}</code><code>{vencimiento}</code><code>{enlace}</code></div>
           </div>
           <div class="template-grid">
           <div class="template-card" v-for="(template, key) in gateway.templates" :key="key">
             <h3>{{ template.label }}</h3>
-            <p>{{ template.text }}</p>
-            <button class="secondary compact" type="button" :disabled="busy || !gateway.linked || !phoneValid" @click="test(key)">Enviar prueba</button>
+            <textarea v-model="templateDrafts[key]" :aria-label="'Mensaje de ' + template.label" rows="3" maxlength="600" spellcheck="true"></textarea>
+            <p v-if="!templateValid(key)" class="hint template-error">Escribe un mensaje que incluya {enlace}.</p>
+            <div class="template-actions">
+              <button class="compact" type="button" :disabled="busy || !templateDirty(key) || !templateValid(key)" @click="saveTemplate(key)">Guardar</button>
+              <button class="secondary compact" type="button" :disabled="busy || !gateway.linked || !phoneValid || templateDirty(key)" @click="test(key)">Enviar prueba</button>
+              <span v-if="templateDirty(key)" class="hint">Cambios sin guardar</span>
+            </div>
           </div>
           </div>
+        </section>
+        <section class="retention-card">
+          <div>
+            <h2>Limpieza del historial</h2>
+            <p class="hint">La limpieza se realiza diariamente. Los envíos pendientes y los que aún pueden recibir confirmación se conservan.</p>
+          </div>
+          <form class="retention-form" @submit.prevent="saveRetention">
+            <label>Conservar como máximo
+              <span class="select-wrap"><select v-model.number="retention.max_messages">
+                <option v-for="n in [100, 500, 1000, 5000]" :key="n" :value="n">{{ n }} mensajes</option>
+              </select></span>
+            </label>
+            <label>Eliminar envíos anteriores a
+              <span class="select-wrap"><select v-model="retention.max_days">
+                <option :value="null">Sin límite por días</option>
+                <option v-for="n in [7, 30, 90, 180]" :key="n" :value="n">{{ n }} días</option>
+              </select></span>
+            </label>
+            <button :disabled="busy">Guardar limpieza</button>
+          </form>
         </section>
         </template>
         <section v-else class="history-card">
@@ -266,10 +326,10 @@ function test(template) {
               <p class="hint">Estado de los mensajes enviados desde Saldar.</p>
             </div>
             <div class="history-actions">
-              <label class="page-size">Mostrar
-                <select v-model.number="pageSize" :disabled="busy" @change="run(() => load(1))">
-                  <option :value="25">25</option><option :value="50">50</option><option :value="100">100</option>
-                </select>
+              <label class="page-size">Por página
+                <span class="select-wrap"><select v-model.number="pageSize" :disabled="busy" @change="run(() => load(1))">
+                  <option :value="25">25 envíos</option><option :value="50">50 envíos</option><option :value="100">100 envíos</option>
+                </select></span>
               </label>
               <button class="secondary compact" :disabled="busy" @click="run(() => load(page))">Actualizar</button>
             </div>
@@ -278,6 +338,7 @@ function test(template) {
             <table class="history-table">
               <thead>
                 <tr>
+                  <th scope="col">Destinatario</th>
                   <th scope="col">Empresa</th>
                   <th scope="col">Factura</th>
                   <th scope="col">Tipo</th>
@@ -287,6 +348,7 @@ function test(template) {
               </thead>
               <tbody>
                 <tr v-for="row in history" :key="row.id">
+                  <td data-label="Destinatario" class="recipient-cell"><span v-if="row.recipient" class="recipient-number">{{ row.recipient }}</span><span v-else class="hint">No registrado</span></td>
                   <td data-label="Empresa">{{ row.company_id ? '#' + row.company_id : "—" }}</td>
                   <td data-label="Factura">{{ row.invoice_id ? '#' + row.invoice_id : "—" }}</td>
                   <td data-label="Tipo">{{ types[row.kind] ?? row.kind }}</td>
@@ -326,12 +388,18 @@ p { margin: 0; }
 .hint { color: var(--color-muted); font-size: .8rem; line-height: 1.45; margin-top: .2rem; }
 .columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
 label { display: grid; gap: .35rem; min-width: 0; font-weight: 550; color: var(--color-heading); }
-input:not([type="checkbox"]), select {
+input:not([type="checkbox"]), select, textarea {
   width: 100%; min-width: 0; min-height: 2.4rem; padding: .5rem .65rem; border: 1px solid var(--color-control-border);
   border-radius: .48rem; background: var(--color-surface); color: var(--color-heading); color-scheme: inherit; font: inherit;
 }
 input::placeholder { color: var(--color-muted); opacity: 1; }
-input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
+.select-wrap { display: block; position: relative; min-width: 0; color: var(--color-heading); }
+.select-wrap select { appearance: none; -webkit-appearance: none; padding-right: 2rem; cursor: pointer; }
+.select-wrap::after { content: ""; position: absolute; right: .72rem; top: 50%; width: .5rem; height: .5rem; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: translateY(-65%) rotate(45deg); pointer-events: none; }
+.time-field { display: block; }
+.time-field input { cursor: pointer; }
+.time-field input::-webkit-calendar-picker-indicator { cursor: pointer; opacity: 1; }
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible { outline: 2px solid var(--color-focus); outline-offset: 2px; }
 .section-divider { border-top: 1px solid var(--color-line-default); }
 .switch-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; cursor: pointer; min-height: 3.25rem; }
 .switch-copy { display: grid; gap: .15rem; min-width: 0; }
@@ -357,8 +425,11 @@ button.text-danger { background: transparent; color: var(--color-status-red); bo
 button:not(:disabled):not(.secondary):not(.text-danger):hover { background: var(--color-btn-primary-hover); }
 button.secondary:not(:disabled):hover, button.text-danger:not(:disabled):hover { background: var(--color-hover-strong); }
 button:disabled { background: var(--color-surface-muted); color: var(--color-body); border-color: var(--color-line-strong); cursor: not-allowed; opacity: 1; }
-.gateway-actions { display: flex; align-items: center; justify-content: flex-start; flex-wrap: wrap; gap: .5rem; }
-.test-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; max-width: 38rem; gap: .65rem; }
+.gateway-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem; }
+.gateway-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; }
+.test-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; max-width: 43rem; gap: .65rem; }
+.test-form > label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .65rem; }
+.test-form > label input { max-width: 17rem; }
 .sms-tabs { display: flex; gap: .25rem; margin: 0 0 1rem; border-bottom: 1px solid var(--color-line-default); }
 .sms-tabs button { min-height: 2.5rem; background: transparent; color: var(--color-body); border-radius: .35rem .35rem 0 0; border: 0; border-bottom: 2px solid transparent; padding: .5rem .9rem; }
 .sms-tabs button:not(:disabled):not(.secondary):hover { background: var(--color-hover); color: var(--color-heading); }
@@ -366,11 +437,17 @@ button:disabled { background: var(--color-surface-muted); color: var(--color-bod
 .template-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
 .template-card { display: grid; grid-template-rows: auto 1fr auto; gap: .55rem; border: 1px solid var(--color-line-default); border-radius: .65rem; padding: .85rem; background: var(--color-surface-secondary); }
 .template-card p { overflow-wrap: anywhere; white-space: pre-wrap; line-height: 1.5; color: var(--color-body); font-size: .83rem; }
+.template-card textarea { min-height: 5.1rem; resize: vertical; line-height: 1.45; font-size: .83rem; font-weight: 400; }
+.template-actions { display: flex; gap: .45rem; align-items: center; flex-wrap: wrap; }
+.template-card .template-error { color: var(--color-status-red); }
+.variables { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; margin-top: .55rem; color: var(--color-muted); font-size: .76rem; }
+.variables code, .hint code { color: var(--color-heading); background: var(--color-surface-muted); border-radius: .3rem; padding: .12rem .3rem; font-size: .76rem; }
 .history-card { gap: .65rem; padding: 0; overflow: hidden; }
 .history-toolbar { padding: .9rem 1rem .4rem; }
 .history-actions, .pagination { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .55rem; }
 .page-size { display: flex; align-items: center; gap: .45rem; font-size: .8rem; white-space: nowrap; }
-.page-size select { width: auto; min-width: 4rem; min-height: 2.1rem; padding: .3rem .45rem; }
+.page-size select { width: auto; min-width: 6.7rem; min-height: 2.1rem; padding: .3rem 2rem .3rem .55rem; }
+.retention-form { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; align-items: end; gap: .7rem; }
 .history-footer { display: flex; justify-content: space-between; align-items: center; gap: .65rem; flex-wrap: wrap; padding: .65rem 1rem .85rem; }
 .pagination span { font-size: .8rem; font-weight: 600; white-space: nowrap; }
 .scroll { overflow: auto; min-width: 0; }
@@ -380,6 +457,7 @@ button:disabled { background: var(--color-surface-muted); color: var(--color-bod
 .history-table th, .history-table td { padding: .55rem .8rem; border-top: 1px solid var(--color-line-default); }
 .history-table tbody tr:hover { background: var(--color-hover); }
 .history-date { white-space: normal; }
+.recipient-number { color: var(--color-heading); font-weight: 550; font-variant-numeric: tabular-nums; }
 .empty-history { padding: 1.8rem 1rem; text-align: center; border-top: 1px solid var(--color-line-default); }
 .empty-history strong { color: var(--color-heading); }
 .notice { padding: .65rem .85rem; border: 1px solid var(--color-line-strong); background: var(--color-surface-secondary); color: var(--color-heading); border-radius: .5rem; margin-bottom: .8rem; }
@@ -390,8 +468,13 @@ button:disabled { background: var(--color-surface-muted); color: var(--color-bod
 .history-status.sent { color: var(--color-status-blue); background: var(--color-status-blue-bg); }
 .history-status.failed { color: var(--color-status-red); background: var(--color-status-red-bg); }
 @media(max-width: 700px) {
-  .template-grid, .columns { grid-template-columns: 1fr; }
-  .test-form { grid-template-columns: 1fr; }
+  .template-grid, .columns, .retention-form { grid-template-columns: 1fr; }
+  .retention-form button { justify-self: stretch; }
+  .gateway-actions { justify-content: flex-start; }
+  .test-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .test-form > label { grid-template-columns: 1fr; gap: .35rem; }
+  .test-form > label input { max-width: none; }
+  .test-form { align-items: end; }
   .test-form button { justify-self: stretch; }
   .history-toolbar { align-items: flex-start; }
   .history-actions { justify-content: flex-start; }
@@ -402,9 +485,10 @@ button:disabled { background: var(--color-surface-muted); color: var(--color-bod
   .history-table td { display: grid; gap: .15rem; padding: 0; border: 0; }
   .history-table td::before { content: attr(data-label); font-size: .72rem; color: var(--color-muted); }
   .history-status { justify-self: start; }
+  .history-table .recipient-cell { grid-column: 1 / -1; }
   .history-footer { align-items: flex-start; }
   .history-status, .gateway-status { white-space: normal; }
 }
-@media(max-width: 520px) { button, button.compact, input:not([type="checkbox"]), select { min-height: 2.75rem; } .sms-tabs { gap: .15rem; } .sms-tabs button { padding: .5rem .65rem; } .save-bar button { width: 100%; } }
+@media(max-width: 520px) { .test-form { grid-template-columns: 1fr; } button, button.compact, input:not([type="checkbox"]), select { min-height: 2.75rem; } .sms-tabs { gap: .15rem; } .sms-tabs button { padding: .5rem .65rem; } .save-bar button { width: 100%; } }
 @media(prefers-reduced-motion: reduce) { .switch-track, .switch-track::after { transition: none; } }
 </style>
