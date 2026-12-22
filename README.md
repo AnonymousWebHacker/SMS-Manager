@@ -1,35 +1,46 @@
 # SMS Manager para Saldar
 
-Piloto local 0.1.0 basado en [InvoiceShelf Hello World](https://github.com/InvoiceShelf/module-helloworld/tree/ba134e95393b7ac9c8fbed9ad2150061c9d90ea8),
+Piloto local 0.2.0 basado en [InvoiceShelf Hello World](https://github.com/InvoiceShelf/module-helloworld/tree/ba134e95393b7ac9c8fbed9ad2150061c9d90ea8),
 licencia AGPL-3.0-only. PHP 8.4+, Module API 1.6 y SDK 3.7. El ZIP
 incluye el código y los recursos de Vue compilados para el host.
 
-## Integración pendiente con SaldarAPP
+## Integración con SaldarAPP
 
-El proveedor escucha el evento confirmado en el núcleo
-`App\Domains\Sales\Events\InvoiceIssued` después del commit.
+El proveedor escucha `App\Domains\Sales\Events\InvoiceIssued` después del commit.
 El contrato del núcleo está en `docs/modules/sms-manager-integration.md`.
-Hasta que se conecte un lector, `UnavailableHost` devuelve listas vacías
-y ninguna factura elegible. No se recuperan automáticamente emisiones
-anteriores a la activación.
+Con `App\Platform\Modules\Contracts\InvoiceReminderReader` registrado,
+el contenedor resuelve SaldarHost. Sin ese registro, UnavailableHost bloquea
+las notificaciones automáticas. No se recuperan emisiones anteriores.
 
-SaldarAPP debe coordinar el enlace del contenedor para
-`Modules\SmsManager\Host` con el adaptador del módulo cuando se publiquen
-las interfaces siguientes.
+El adaptador consulta scan en lotes de 50 por empresa y fecha exacta de Lima.
+Avanza con el último ID y agrupa la lectura de consentimientos por página.
+En cada emisión y de nuevo al despachar consulta read, comprueba elegibilidad
+y consentimiento y llama a recipient con el número E.164 exacto. El núcleo
+verifica cliente y teléfono y aporta la misma URL corta HTTPS que usan
+correo, WhatsApp y QR. El módulo no construye enlaces ni inicia pagos.
+Convierte el saldo en unidades menores usando la precisión de la moneda.
 
-* `due(companyId, date)` recorre por cursor lotes acotados de IDs de la empresa
-  con vencimiento en esa fecha local (AAAA-MM-DD).
-* `pending(companyId, invoiceId)` devuelve un DTO Invoice actualizado o null.
-  Verifica pertenencia, emisión efectiva, saldo pendiente y consentimiento
-  SMS para esa empresa, cliente y número. Excluye borradores, abonos,
-  anulaciones, eliminaciones y recordatorios suspendidos. Debe aportar nombre,
-  empresa, monto formateado con moneda, vencimiento local, teléfono E.164 y
-  el mismo enlace corto HTTPS que usan correo, WhatsApp y QR. El módulo
-  nunca crea enlaces, pagos ni códigos QR.
+## Consentimiento del piloto
+
+La lista del servidor limita todos los envíos. Para avisos de factura y
+recordatorios se requiere además consentimiento explícito registrado por un
+operador desde la consola del servidor. El comando de alta solicita el teléfono
+oculto y confirmación. Nunca pasar el número como argumento. Usar solo
+clientes ficticios y números autorizados. Sustituir EMPRESA y CLIENTE por
+sus ID numéricos de prueba. El alta reemplaza la autorización anterior del
+mismo par. Revocar elimina el teléfono cifrado e invalida la autorización.
+
+```sh
+php artisan sms-manager:consent grant EMPRESA CLIENTE
+php artisan sms-manager:consent revoke EMPRESA CLIENTE
+```
 
 ## Operación
 
-La instalación y activación corresponden a SaldarAPP. El paquete local
+La instalación y activación corresponden a SaldarAPP. Para una instalación
+local nueva, extraer el ZIP directamente en `Modules/SmsManager/` y ejecutar
+`php artisan install:module SmsManager 0.2.0` desde la raíz del host.
+El comando migra y activa el módulo. El paquete local
 no está firmado para el marketplace. Usa las migraciones del módulo y
 el scheduler Laravel de Saldar con PostgreSQL. El comando
 `sms-manager:dispatch` corre cada minuto sin solapamiento. No requiere
@@ -79,13 +90,23 @@ npm run build
 npm test
 php tests/run.php
 php tests/gateway.php
+php tests/consent.php
+php tests/reader.php
 ../InvoiceShelf/vendor/bin/pint --test app config database routes tests
 ../InvoiceShelf/vendor/bin/invoiceshelf-module validate-package .
 ```
 
 Las pruebas usan una aplicación Laravel aislada, SQLite en memoria,
-el evento real, actores y facturas ficticios, HTTP simulado, Vue en DOM
+el evento, el lector Eloquent y el generador de enlaces reales, actores y facturas ficticios, HTTP simulado, Vue en DOM
 simulado y PostgreSQL embebido (PGlite) para el DDL y las reservas.
 No instalan nada en el núcleo. Para verificar una copia extraída del ZIP,
 definir SMS_PACKAGE_PATH con la ruta absoluta del paquete al ejecutar las
 pruebas PHP. El conector Gateway puede sustituirse mediante el contenedor.
+
+## Paquete reproducible
+
+Desde el repositorio del módulo, ejecutar `scripts/package.sh` para generar
+el ZIP desde HEAD con los recursos compilados versionados. Verificar que
+`git diff --exit-code -- dist` no detecte diferencias tras compilar.
+El script imprime commit y SHA-256. Las pruebas se ejecutan desde el
+repositorio del módulo, no desde el ZIP.
