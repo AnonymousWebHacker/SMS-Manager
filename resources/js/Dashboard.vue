@@ -427,8 +427,8 @@ button.secondary:not(:disabled):hover, button.text-danger:not(:disabled):hover {
 button:disabled { background: var(--color-surface-muted); color: var(--color-body); border-color: var(--color-line-strong); cursor: not-allowed; opacity: 1; }
 .gateway-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem; }
 .gateway-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: .5rem; }
-.test-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; max-width: 43rem; gap: .65rem; }
-.test-form > label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: .65rem; }
+.test-form { display: grid; grid-template-columns: minmax(0, auto) auto; align-items: center; justify-content: start; gap: .65rem; }
+.test-form > label { display: grid; grid-template-columns: auto minmax(0, 17rem); align-items: center; gap: .65rem; }
 .test-form > label input { max-width: 17rem; }
 .sms-tabs { display: flex; gap: .25rem; margin: 0 0 1rem; border-bottom: 1px solid var(--color-line-default); }
 .sms-tabs button { min-height: 2.5rem; background: transparent; color: var(--color-body); border-radius: .35rem .35rem 0 0; border: 0; border-bottom: 2px solid transparent; padding: .5rem .9rem; }
@@ -471,7 +471,7 @@ button:disabled { background: var(--color-surface-muted); color: var(--color-bod
   .template-grid, .columns, .retention-form { grid-template-columns: 1fr; }
   .retention-form button { justify-self: stretch; }
   .gateway-actions { justify-content: flex-start; }
-  .test-form { grid-template-columns: minmax(0, 1fr) auto; }
+  .test-form { grid-template-columns: minmax(0, 1fr) auto; justify-content: stretch; }
   .test-form > label { grid-template-columns: 1fr; gap: .35rem; }
   .test-form > label input { max-width: none; }
   .test-form { align-items: end; }

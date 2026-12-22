@@ -453,7 +453,7 @@ var S = (e, t) => {
 			});
 		};
 	}
-}, [["__scopeId", "data-v-406b8c1f"]]);
+}, [["__scopeId", "data-v-0ed4ecb9"]]);
 //#endregion
 //#region resources/js/init.ts
 window.InvoiceShelf.booting((e, t, n) => {
