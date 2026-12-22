@@ -169,7 +169,7 @@ function test() {
           <div class="bar">
             <h2>SMS Gateway para Android</h2>
             <strong :class="{ ok: gateway.connected }">{{
-              gateway.connected ? "Conectado" : "Desconectado"
+              gateway.connected ? "Actividad reciente" : !gateway.linked ? "Desvinculado" : gateway.status === "stale" ? "Sin actividad reciente" : "Conexión sin verificar"
             }}</strong>
           </div>
           <form v-if="!gateway.linked" @submit.prevent="connect">

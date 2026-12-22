@@ -146,7 +146,7 @@ var C = (e, t) => {
 						}, null, 512), [[_, Y.today]]), l[23] ||= a("El día del vencimiento", -1)]),
 						i("button", { disabled: C.value }, "Guardar cambios", 8, ie)
 					])], 32)) : n("", !0),
-					c.value === "admin" ? (u(), r(e, { key: 3 }, [i("section", null, [i("div", ae, [l[26] ||= i("h2", null, "SMS Gateway para Android", -1), i("strong", { class: ee({ ok: K.value.connected }) }, h(K.value.connected ? "Conectado" : "Desconectado"), 3)]), K.value.linked ? (u(), r(e, { key: 1 }, [i("div", A, [i("button", {
+					c.value === "admin" ? (u(), r(e, { key: 3 }, [i("section", null, [i("div", ae, [l[26] ||= i("h2", null, "SMS Gateway para Android", -1), i("strong", { class: ee({ ok: K.value.connected }) }, h(K.value.connected ? "Actividad reciente" : K.value.linked ? K.value.status === "stale" ? "Sin actividad reciente" : "Conexión sin verificar" : "Desvinculado"), 3)]), K.value.linked ? (u(), r(e, { key: 1 }, [i("div", A, [i("button", {
 						class: "secondary",
 						disabled: C.value,
 						onClick: l[10] ||= (e) => X(Q)
@@ -227,7 +227,7 @@ var C = (e, t) => {
 			});
 		};
 	}
-}, [["__scopeId", "data-v-e9aeb41c"]]);
+}, [["__scopeId", "data-v-af17d245"]]);
 //#endregion
 //#region resources/js/init.ts
 window.InvoiceShelf.booting((e, t, n) => {

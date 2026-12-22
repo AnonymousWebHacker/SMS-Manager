@@ -58,8 +58,7 @@ Los únicos permisos solicitados son messages:send, messages:read y devices:list
 La renovación se serializa por fila 90 segundos antes de expirar al usar
 la sesión. Si el refresh deja de funcionar, desvincular y vincular de nuevo.
 Desvincular elimina el secreto local. La revocación remota requiere permisos
-que no se solicitan. El estado conectado es una estimación por actividad
-del dispositivo activo en los cinco minutos anteriores.
+que no se solicitan. La actividad reciente se estima con una ventana de veinte minutos: SMSGate puede actualizar lastSeen cada quince minutos en reposo. Se distingue actividad antigua, vínculo ausente y estado no verificable.
 
 El superadministrador puede enviar una prueba manual a un número válido E.164 con autorización del destinatario. Para automatización, la lista `SMS_MANAGER_TEST_NUMBERS`, separada por comas, sigue vacía por defecto. Actualizar la caché de
 configuración al cambiarla. Usar únicamente datos ficticios. La plantilla

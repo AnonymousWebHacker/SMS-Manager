@@ -91,17 +91,19 @@ final class SmsGate implements Gateway
     {
         $linked = DB::table(self::TABLE)->where('id', 1)->exists();
         $connected = false;
+        $status = $linked ? 'unknown' : 'unlinked';
         if ($linked) {
             try {
                 $s = $this->session();
                 $d = $this->device($s['access'], $s['device']);
                 $seen = strtotime($d['lastSeen'] ?? '');
-                $connected = $seen && abs(time() - $seen) <= 300;
+                $connected = $seen && abs(time() - $seen) <= 1200;
+                $status = $seen ? ($connected ? 'recent' : 'stale') : 'unknown';
             } catch (Throwable) {
             }
         }
 
-        return compact('linked', 'connected');
+        return compact('linked', 'connected', 'status');
     }
 
     private function state(array $result): string
