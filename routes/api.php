@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Modules\SmsManager\Controller;
+use Modules\SmsManager\RetentionController;
 
 Route::prefix('api/v1/sms-manager')->middleware(['api', 'auth:sanctum'])->group(function () {
     Route::get('access', [Controller::class, 'access']);
@@ -15,5 +16,8 @@ Route::prefix('api/v1/sms-manager')->middleware(['api', 'auth:sanctum'])->group(
         Route::delete('gateway', [Controller::class, 'unlink']);
         Route::post('test', [Controller::class, 'test'])->name('sms-manager.test');
         Route::get('history', [Controller::class, 'history'])->name('sms-manager.history');
+        Route::get('retention', [RetentionController::class, 'read'])->name('sms-manager.retention.read');
+        Route::put('retention', [RetentionController::class, 'save'])->name('sms-manager.retention.save');
+        Route::put('templates/{key}', [\Modules\SmsManager\TemplateController::class, 'save'])->name('sms-manager.templates.save');
     });
 });

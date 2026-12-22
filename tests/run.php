@@ -20,7 +20,10 @@ $provider = $app->register(SmsManagerServiceProvider::class);
 $provider->boot();
 $routes = $app['router']->getRoutes();
 $routes->refreshNameLookups();
-check(count($routes) === 8 && in_array('super-admin', $routes->getByName('sms-manager.test')->middleware()), 'provider and routes');
+check(count($routes) === 11 && in_array('super-admin', $routes->getByName('sms-manager.test')->middleware()), 'provider and routes');
+foreach (['sms-manager.retention.read', 'sms-manager.retention.save', 'sms-manager.templates.save'] as $name) {
+    check(in_array('super-admin', $routes->getByName($name)->middleware()), 'global configuration route administrator only');
+}
 $actor = new class
 {
     public bool $admin = false;

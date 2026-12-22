@@ -10,9 +10,10 @@ final class Dispatch extends Command
 
     protected $description = 'Process due Saldar SMS and check delivery reports';
 
-    public function handle(Queue $queue): int
+    public function handle(Queue $queue, Retention $retention): int
     {
         $queue->tick();
+        $retention->pruneDue();
 
         return self::SUCCESS;
     }

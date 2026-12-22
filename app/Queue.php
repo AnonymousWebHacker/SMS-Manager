@@ -51,9 +51,14 @@ final class Queue
     {
         $kind = $offset === null ? 'invoice' : 'reminder';
         $day = $when->toDateString();
-        DB::table(self::MESSAGES)->insertOrIgnore([
+        $message = [
             'company_id' => $company, 'invoice_id' => $invoice, 'kind' => $kind, 'local_day' => $day, 'scheduled_at' => $when->timestamp,
-            'offset_days' => $offset, 'dedup' => "$company:$invoice:$kind".($offset === null ? '' : ":$day")]);
+            'offset_days' => $offset, 'dedup' => "$company:$invoice:$kind".($offset === null ? '' : ":$day")];
+        if ($offset === null) {
+            app(Retention::class)->enqueueInvoice($message);
+        } else {
+            DB::table(self::MESSAGES)->insertOrIgnore($message);
+        }
     }
 
     public function tick(): void

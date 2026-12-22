@@ -2,11 +2,13 @@
 
 use Illuminate\Database\PostgresConnection;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 require __DIR__.'/../../InvoiceShelf/vendor/autoload.php';
 $db = new PostgresConnection(fn () => throw new LogicException);
 $db->useDefaultSchemaGrammar();
 Schema::swap($db->getSchemaBuilder());
+DB::swap($db);
 $files = glob(__DIR__.'/../database/migrations/*.php');
 foreach (['up', 'down'] as $method) {
     $ddl[$method] = [];
