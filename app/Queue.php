@@ -96,13 +96,13 @@ final class Queue
                 || $row->local_day !== $now->toDateString()
                 || ($reminder && (! in_array($row->offset_days, $s['days'], true) || $invoice->due !== $now->subDays($row->offset_days)->toDateString()))
                 || ! filter_var($invoice->link, FILTER_VALIDATE_URL) || parse_url($invoice->link, PHP_URL_SCHEME) !== 'https') {
-                    $query->update(['state' => 'failed']);
+                    $this->fail($query, 'Aviso no enviado: la factura, configuración o fecha ya no era elegible.');
 
                     continue;
                 }
                 $this->deliver($row->id, $invoice->phone, $invoice->text($reminder, $row->offset_days === null ? null : (int) $row->offset_days));
             } catch (Throwable) {
-                $query->update(['state' => 'failed']);
+                $this->fail($query, 'No se pudo preparar el aviso.');
             }
         }
     }
@@ -126,37 +126,51 @@ final class Queue
         $query = DB::table(self::MESSAGES)->where('id', $id);
         try {
             if (! preg_match('/^\+[1-9]\d{7,14}$/D', $phone) || (! $manualTest && ! in_array($phone, config('smsmanager.test_numbers', []), true))) {
-                throw new \DomainException;
+                $this->fail($query, 'Número inválido o no autorizado para el piloto.');
+
+                return;
             }
             // Snapshot the exact valid destination before any outbound attempt.
             // If encryption or its database write fails, never call the gateway.
-            if (! $query->update(['encrypted_recipient' => $this->cipher->encrypt($phone, false)])) {
+            if (! $query->update(['encrypted_recipient' => $this->cipher->encrypt($phone, false), 'encrypted_message' => $this->cipher->encrypt($text, false)])) {
                 throw new \RuntimeException('Could not record SMS recipient');
             }
             $result = $this->gateway->send($phone, $text);
         } catch (Throwable) {
-            $query->update(['state' => 'failed']);
+            $this->fail($query, 'No se pudo completar la solicitud de envío al gateway.');
 
             return;
         }
-        $query->update(['remote_id' => $result['id'], 'binding' => $result['binding'], 'state' => $result['state'], 'checked_at' => time()]);
+        $query->update(['remote_id' => $result['id'], 'binding' => $result['binding'], 'state' => $result['state'], 'checked_at' => time(), 'encrypted_failure' => $result['state'] === 'failed' ? $this->cipher->encrypt($result['reason'] ?? 'El gateway informó un fallo sin indicar el motivo.', false) : null]);
+    }
+
+    private function fail($query, string $reason): void
+    {
+        $query->update(['state' => 'failed', 'encrypted_failure' => $this->cipher->encrypt($reason, false)]);
     }
 
     private function receipts(): void
     {
         $now = time();
         $base = DB::table(self::MESSAGES)->whereIn('state', ['pending', 'sent']);
-        (clone $base)->whereNull('remote_id')->where('claimed_at', '<', $now - 600)->update(['state' => 'failed']);
+        (clone $base)->whereNull('remote_id')->where('claimed_at', '<', $now - 600)->update(['state' => 'failed', 'encrypted_failure' => $this->cipher->encrypt('No se obtuvo confirmación del gateway.', false)]);
         foreach ($base->whereNotNull('remote_id')->where('checked_at', '<=', $now - 60)->where('claimed_at', '>=', $now - 86400)->orderBy('checked_at')->limit(50)->get() as $row) {
             $query = DB::table(self::MESSAGES)->where('id', $row->id)->where('state', $row->state);
             $query->update(['checked_at' => $now]);
             try {
-                $state = $this->gateway->receipt($row->binding, $row->remote_id);
+                $detail = $this->gateway instanceof SmsGate
+                    ? $this->gateway->receiptDetails($row->binding, $row->remote_id)
+                    : ['state' => $this->gateway->receipt($row->binding, $row->remote_id)];
+                $state = $detail['state'];
             } catch (Throwable) {
                 continue;
             }
             if ($state !== 'pending') {
-                $query->update(['state' => $state]);
+                if ($state === 'failed') {
+                    $this->fail($query, $detail['reason'] ?? 'El gateway informó un fallo sin indicar el motivo.');
+                } else {
+                    $query->update(['state' => $state]);
+                }
             }
         }
     }
@@ -167,10 +181,12 @@ final class Queue
             throw new \DomainException('Invalid history page');
         }
         $rows = DB::table(self::MESSAGES)->orderByDesc('id')->offset(($page - 1) * $size)->limit($size + 1)
-            ->get(['id', 'company_id', 'invoice_id', 'kind', 'scheduled_at', 'state', 'encrypted_recipient']);
+            ->get(['id', 'company_id', 'invoice_id', 'kind', 'scheduled_at', 'state', 'encrypted_recipient', 'encrypted_message', 'encrypted_failure']);
         $data = $rows->take($size)->values()->map(function (object $row): object {
             $row->recipient = $this->decodeRecipient($row->encrypted_recipient);
-            unset($row->encrypted_recipient);
+            $row->message = $this->decodeText($row->encrypted_message);
+            $row->failure = $this->decodeText($row->encrypted_failure);
+            unset($row->encrypted_recipient, $row->encrypted_message, $row->encrypted_failure);
 
             return $row;
         })->all();
@@ -181,6 +197,20 @@ final class Queue
     public function history(int $page): array
     {
         return $this->historyPage($page, 25)['data'];
+    }
+
+    private function decodeText(#[\SensitiveParameter] ?string $encrypted): ?string
+    {
+        if ($encrypted === null) {
+            return null;
+        }
+
+        try {
+            $value = $this->cipher->decrypt($encrypted, false);
+            return is_string($value) ? $value : null;
+        } catch (DecryptException) {
+            return null;
+        }
     }
 
     private function decodeRecipient(#[\SensitiveParameter] ?string $encrypted): ?string

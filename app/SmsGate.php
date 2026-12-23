@@ -123,7 +123,7 @@ final class SmsGate implements Gateway
             throw new RuntimeException('Missing message ID');
         }
 
-        return ['binding' => $s['binding'], 'id' => $result['id'], 'state' => $this->state($result)];
+        return ['binding' => $s['binding'], 'id' => $result['id'], 'state' => $this->state($result), 'reason' => $this->failureReason($result)];
     }
 
     /**
@@ -155,7 +155,28 @@ final class SmsGate implements Gateway
         return is_string($phone) && preg_match('/^\+[1-9]\d{7,14}$/D', $phone) ? $phone : null;
     }
 
+    private function failureReason(array $result): ?string
+    {
+        if ($this->state($result) !== 'failed') {
+            return null;
+        }
+        $reason = $result['recipients'][0]['reason'] ?? $result['reason'] ?? null;
+        if (is_string($reason) && trim($reason) !== '') {
+            return mb_substr(trim(preg_replace('/[\\x00-\\x1F\\x7F]/u', ' ', $reason) ?? ''), 0, 250);
+        }
+        return match (strtolower($result['state'] ?? '')) {
+            'expired' => 'El envío expiró.',
+            'cancelled', 'canceled' => 'El envío se canceló.',
+            default => null,
+        };
+    }
+
     public function receipt(string $binding, string $id): string
+    {
+        return $this->receiptDetails($binding, $id)['state'];
+    }
+
+    public function receiptDetails(string $binding, string $id): array
     {
         $s = $this->session();
         if ($binding !== $s['binding']) {
@@ -166,6 +187,6 @@ final class SmsGate implements Gateway
             throw new RuntimeException('Invalid message ID');
         }
 
-        return $this->state($result);
+        return ['state' => $this->state($result), 'reason' => $this->failureReason($result)];
     }
 }

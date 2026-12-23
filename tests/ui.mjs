@@ -34,7 +34,7 @@ const client = {
     if (path.endsWith("retention")) return { data: { max_messages: 500, max_days: null } };
     lastHistory = path;
     const params = new URL("https://example.test" + path).searchParams;
-    return { data: { data: [{id: 1, company_id: 5, invoice_id: 7, kind: "invoice", state: "delivered", scheduled_at: 1797973000, recipient: "+12025550123"}, {id: 2, kind: "test", state: "sent", scheduled_at: 1797970000, recipient: null}], page: Number(params.get("page")), per_page: Number(params.get("per_page")), has_more: true } };
+    return { data: { data: [{id: 1, company_id: 5, invoice_id: 7, kind: "invoice", state: "delivered", scheduled_at: 1797973000, recipient: "+12025550123", message: "Hola\nPagar factura: https://example.test/f/abc"}, {id: 2, kind: "test", state: "failed", scheduled_at: 1797970000, recipient: null, message: null, failure: "Invalid number"}], page: Number(params.get("page")), per_page: Number(params.get("per_page")), has_more: true } };
   },
   async post(path, data) { lastTest = data; return { data: [] }; },
   async put(path, data) {
@@ -174,6 +174,14 @@ for (const [selected, isAdmin, expectedAdmin] of [[page, false, false], [page, t
     assert.ok(el.textContent.includes("Mostrando 1–2"));
     assert.equal(el.querySelector(".recipient-number").textContent.trim(), "+12025550123");
     assert.ok(el.textContent.includes("No registrado"));
+    const toggles = el.querySelectorAll(".message-toggle");
+    toggles[0].click();
+    await vue.nextTick();
+    assert.equal(el.querySelector(".message-text").textContent, "Hola\nPagar factura: https://example.test/f/abc");
+    toggles[1].click();
+    await vue.nextTick();
+    assert.ok(el.textContent.includes("Contenido no registrado"));
+    assert.ok(el.textContent.includes("Invalid number"));
     assert.ok(el.querySelector(".page-size .select-wrap"));
     assert.ok(!el.textContent.includes("Plantillas globales"));
     assert.match(lastHistory, /page=1&per_page=25/);

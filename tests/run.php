@@ -134,6 +134,8 @@ $fake = new class implements Gateway
     public function send(string $phone, string $text): array
     {
         check(DB::table('sms_manager_messages')->whereNotNull('encrypted_recipient')->count() === count($this->sent) + 1, 'recipient stored before gateway attempt');
+        $snapshots = DB::table('sms_manager_messages')->whereNotNull('encrypted_message')->pluck('encrypted_message')->all();
+        check(count($snapshots) === count($this->sent) + 1 && in_array($text, array_map(fn ($v) => app('encrypter')->decrypt($v, false), $snapshots), true), 'exact body encrypted before gateway attempt');
         $this->sent[] = $text;
         if ($this->fail) {
             throw new RuntimeException;
@@ -184,6 +186,7 @@ $q->test('+12025550123', 'one');
 $q->test('+12025550124', 'one');
 $q->tick();
 check(count($fake->sent) === 7 && $q->history(1)[0]->state === 'failed', 'no retry after failure');
+check($q->history(1)[0]->message === end($fake->sent) && $q->history(1)[0]->failure !== null && ! property_exists($q->history(1)[0], 'encrypted_message'), 'failed message retains body and reason without leaking ciphertext');
 check($q->history(1)[0]->recipient === '+12025550123', 'failed gateway attempt retains original recipient, duplicate does not overwrite');
 $fake->fail = false;
 config(['smsmanager.test_numbers' => []]);

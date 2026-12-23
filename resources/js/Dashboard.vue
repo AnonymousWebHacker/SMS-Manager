@@ -10,6 +10,7 @@ const view = ref(""),
   hasMore = ref(false),
   tab = ref("settings"),
   history = ref([]),
+  expandedId = ref(null),
   phone = ref("");
 const gateway = ref({}),
   templateDrafts = reactive({}),
@@ -51,6 +52,7 @@ async function run(action) {
 async function load(n) {
   const response = await client.get(url + "history?page=" + n + "&per_page=" + pageSize.value);
   history.value = response.data.data;
+  expandedId.value = null;
   hasMore.value = response.data.has_more;
   page.value = response.data.page;
 }
@@ -363,17 +365,34 @@ function test(template) {
                   <th scope="col">Tipo</th>
                   <th scope="col">Fecha programada (Perú)</th>
                   <th scope="col">Estado</th>
+                  <th scope="col">Mensaje</th>
                 </tr>
               </thead>
               <tbody>
-                <tr v-for="row in history" :key="row.id">
+                <template v-for="row in history" :key="row.id">
+                <tr>
                   <td data-label="Destinatario" class="recipient-cell"><span v-if="row.recipient" class="recipient-number">{{ row.recipient }}</span><span v-else class="hint">No registrado</span></td>
                   <td data-label="Empresa">{{ row.company_id ? '#' + row.company_id : "—" }}</td>
                   <td data-label="Factura">{{ row.invoice_id ? '#' + row.invoice_id : "—" }}</td>
                   <td data-label="Tipo">{{ types[row.kind] ?? row.kind }}</td>
                   <td data-label="Fecha (Perú)" class="history-date">{{ date.format(row.scheduled_at * 1000) }}</td>
                   <td data-label="Estado"><span class="history-status" :class="row.state">{{ states[row.state] ?? row.state }}</span></td>
+                  <td data-label="Mensaje"><button type="button" class="secondary compact message-toggle" :aria-expanded="expandedId === row.id" @click="expandedId = expandedId === row.id ? null : row.id">{{ expandedId === row.id ? "Ocultar" : "Ver mensaje" }}</button></td>
                 </tr>
+                <tr v-if="expandedId === row.id" class="message-details">
+                  <td colspan="7">
+                    <div class="message-panel">
+                      <strong>Contenido del SMS</strong>
+                      <p v-if="row.message" class="message-text">{{ row.message }}</p>
+                      <p v-else class="hint">Contenido no registrado. Los envíos anteriores no guardaban el texto.</p>
+                      <template v-if="row.state === 'failed'">
+                        <strong class="failure-label">Detalle del fallo</strong>
+                        <p class="message-text">{{ row.failure || "Motivo no registrado." }}</p>
+                      </template>
+                    </div>
+                  </td>
+                </tr>
+                </template>
               </tbody>
             </table>
             <div v-if="!history.length && !busy" class="empty-history">
@@ -476,6 +495,10 @@ button:disabled { background: var(--color-surface-muted); color: var(--color-bod
 .history-table th, .history-table td { padding: .55rem .8rem; border-top: 1px solid var(--color-line-default); }
 .history-table tbody tr:hover { background: var(--color-hover); }
 .history-date { white-space: normal; }
+.message-panel { display: grid; gap: .45rem; white-space: normal; padding: .75rem; border-radius: .5rem; background: var(--color-surface-secondary); color: var(--color-heading); }
+.message-text { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--color-body); margin: 0; }
+.failure-label { color: var(--color-status-red); }
+.message-toggle { min-height: 2rem; }
 .recipient-number { color: var(--color-heading); font-weight: 550; font-variant-numeric: tabular-nums; }
 .empty-history { padding: 1.8rem 1rem; text-align: center; border-top: 1px solid var(--color-line-default); }
 .empty-history strong { color: var(--color-heading); }
@@ -504,7 +527,8 @@ button:disabled { background: var(--color-surface-muted); color: var(--color-bod
   .history-table td { display: grid; gap: .15rem; padding: 0; border: 0; }
   .history-table td::before { content: attr(data-label); font-size: .72rem; color: var(--color-muted); }
   .history-status { justify-self: start; }
-  .history-table .recipient-cell { grid-column: 1 / -1; }
+  .history-table .recipient-cell, .history-table .message-details td { grid-column: 1 / -1; }
+  .history-table .message-details td::before { display: none; }
   .history-footer { align-items: flex-start; }
   .history-status, .gateway-status { white-space: normal; }
 }
