@@ -178,7 +178,8 @@ $clock('10:00');
 $q->tick();
 $q->tick();
 check(count($fake->sent) === 6, 'before, on and after, no duplicates');
-DB::table('sms_manager_messages')->update(['checked_at' => 0]);
+// Receipt polling uses wall time and ignores claims older than 24 hours.
+DB::table('sms_manager_messages')->whereNotNull('remote_id')->update(['checked_at' => 0, 'claimed_at' => time() - 120]);
 $q->tick();
 check($q->history(1)[0]->state === 'delivered', 'receipt without resend');
 $fake->fail = true;

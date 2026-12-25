@@ -18,9 +18,12 @@ return new class extends Migration
         Schema::create('sms_manager_invoice_dedup', function (Blueprint $t) {
             $t->string('dedup')->primary();
         });
-        DB::statement('INSERT INTO sms_manager_retention (id, max_messages, max_days) VALUES (1, 500, NULL)');
+        DB::table('sms_manager_retention')->insert(['id' => 1]);
         // Retain only the immutable invoice notification key, never its destination or content.
-        DB::statement("INSERT INTO sms_manager_invoice_dedup (dedup) SELECT dedup FROM sms_manager_messages WHERE kind = 'invoice'");
+        DB::table('sms_manager_invoice_dedup')->insertUsing(
+            ['dedup'],
+            DB::table('sms_manager_messages')->select('dedup')->where('kind', 'invoice')
+        );
     }
 
     public function down(): void
