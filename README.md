@@ -1,8 +1,12 @@
 # SMS Manager para Saldar
 
-Piloto local 0.2.0 basado en [InvoiceShelf Hello World](https://github.com/InvoiceShelf/module-helloworld/tree/ba134e95393b7ac9c8fbed9ad2150061c9d90ea8),
+Piloto local 0.2.1 basado en [InvoiceShelf Hello World](https://github.com/InvoiceShelf/module-helloworld/tree/ba134e95393b7ac9c8fbed9ad2150061c9d90ea8),
 licencia AGPL-3.0-only. PHP 8.4+, Module API 1.6 y SDK 3.7. El ZIP
 incluye el código y los recursos de Vue compilados para el host.
+
+## Cambios en 0.2.1
+
+Esta revisión distingue el paquete de las instalaciones 0.2.0 anteriores. La migración de retención usa el constructor de consultas compatible con el SDK y conserva las claves de deduplicación existentes. No se agregan migraciones. Al actualizar, conservar los datos y aplicar únicamente las migraciones pendientes.
 
 ## Integración con SaldarAPP
 
@@ -39,7 +43,7 @@ php artisan sms-manager:consent revoke EMPRESA CLIENTE
 
 La instalación y activación corresponden a SaldarAPP. Para una instalación
 local nueva, extraer el ZIP directamente en `Modules/SmsManager/` y ejecutar
-`php artisan install:module SmsManager 0.2.0` desde la raíz del host.
+`php artisan install:module SmsManager 0.2.1` desde la raíz del host.
 El comando migra y activa el módulo. El paquete local
 no está firmado para el marketplace. Usa las migraciones del módulo y
 el scheduler Laravel de Saldar con PostgreSQL. El comando
